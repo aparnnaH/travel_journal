@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { ATLAS_STAMP_COUNTRIES } from '@/data/stamps/atlasCountries';
+import { DEMO_COOKIE_NAME, isDemoRequestCookie } from '@/lib/demoMode';
 import { authCookieName } from '@/lib/supabase';
 import { getSupabaseAdmin } from '@/lib/supabaseAdmin';
 import type {
@@ -80,9 +81,21 @@ export function jsonError(error: string, status = 400) {
   return NextResponse.json({ success: false, error }, { status });
 }
 
+export function normalizeEmailForLookup(email: string) {
+  return email.trim().toLowerCase();
+}
+
+export function isValidEmailLookup(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+}
+
 // Friend routes use the same cookie/bearer-token pattern as other protected
 // APIs, but keep a friend-specific message for auth failures.
 export async function getFriendRouteContext(request: NextRequest): Promise<FriendRouteContext | NextResponse> {
+  if (isDemoRequestCookie(request.cookies.get(DEMO_COOKIE_NAME)?.value)) {
+    return jsonError('Demo mode does not write to cloud services.', 403);
+  }
+
   const token = request.cookies.get(authCookieName)?.value || request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
 
   if (!token) {
@@ -230,10 +243,11 @@ export async function loadFriendCountrySnapshots(
 
 // Finds a profile by email when sending a friend request.
 export async function loadProfileByEmail(supabaseAdmin: SupabaseClient, email: string) {
+  const normalizedEmail = normalizeEmailForLookup(email);
   const { data, error } = await supabaseAdmin
     .from('profiles')
     .select('id,email,display_name,avatar_url')
-    .ilike('email', email)
+    .eq('email', normalizedEmail)
     .maybeSingle();
 
   if (error) {

@@ -104,8 +104,8 @@ create index if not exists journal_share_comments_created_idx on public.journal_
 
 alter table public.journal_share_comments enable row level security;
 
--- Comment RLS mirrors journal access: owners and recipients can read/comment,
--- while comment authors can delete their own comments.
+-- Comment RLS lets owners and recipients read threads, but only owners and
+-- explicit comment-share recipients can add comments.
 drop policy if exists "Users can view comments on accessible journal entries" on public.journal_share_comments;
 create policy "Users can view comments on accessible journal entries"
   on public.journal_share_comments for select
@@ -141,6 +141,7 @@ create policy "Users can comment on accessible journal entries"
         from public.journal_shares share
         where share.journal_entry_id = journal_share_comments.journal_entry_id
           and share.shared_with = auth.uid()
+          and share.permission = 'comment'
       )
     )
   );

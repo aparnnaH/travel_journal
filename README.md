@@ -140,6 +140,7 @@ src/
 supabase/
 ├── friends.sql               # Friendships, journal shares, comments, and RLS policies
 ├── map_states.sql            # Cloud-synced scratch-map state
+├── base_tables_rls.sql       # RLS policies for base profiles/journal entries
 ├── canva_connections.sql     # Encrypted Canva OAuth token storage
 ├── canva_folders.sql         # Per-user Canva folder metadata
 ├── canva_journal_entries.sql # Canva metadata columns for journal entries
@@ -223,6 +224,13 @@ Instagram OAuth variables are not needed for the active embed flow. The paused `
 ### Supabase setup
 
 The app expects Supabase auth plus base `profiles` and `journal_entries` tables used by the existing services.
+After those base tables exist, run:
+
+```bash
+supabase/base_tables_rls.sql
+```
+
+That file enables row-level security for base profile and journal-entry rows so the public anon key cannot read or mutate those tables outside the app's server routes.
 
 For cloud-synced map state, run:
 

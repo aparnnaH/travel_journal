@@ -6,9 +6,13 @@ create table if not exists public.demo_journal_entries (
   published_by uuid not null,
   title text not null,
   entry_payload jsonb not null,
+  public_demo boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.demo_journal_entries
+  add column if not exists public_demo boolean not null default false;
 
 create index if not exists demo_journal_entries_updated_idx
   on public.demo_journal_entries (updated_at desc);

@@ -243,6 +243,33 @@ export async function canAccessJournalEntry(supabaseAdmin: SupabaseClient, entry
   return Boolean(sharedOwnerEntry);
 }
 
+export async function canCommentOnJournalEntry(supabaseAdmin: SupabaseClient, entryId: string, userId: string) {
+  const ownedEntry = await getOwnedJournalEntry(supabaseAdmin, entryId, userId);
+
+  if (ownedEntry) {
+    return true;
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from('journal_shares')
+    .select('shared_by')
+    .eq('journal_entry_id', entryId)
+    .eq('shared_with', userId)
+    .eq('permission', 'comment')
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (!data?.shared_by) {
+    return false;
+  }
+
+  const sharedOwnerEntry = await getOwnedJournalEntry(supabaseAdmin, entryId, String(data.shared_by));
+  return Boolean(sharedOwnerEntry);
+}
+
 export async function getAcceptedFriendIds(supabaseAdmin: SupabaseClient, userId: string) {
   const { data, error } = await supabaseAdmin
     .from('friendships')
@@ -556,10 +583,10 @@ export async function createJournalComment({
     throw new Error('Comments must be 1000 characters or fewer.');
   }
 
-  const canAccess = await canAccessJournalEntry(supabaseAdmin, entryId, userId);
+  const canComment = await canCommentOnJournalEntry(supabaseAdmin, entryId, userId);
 
-  if (!canAccess) {
-    throw new Error('Journal entry not found.');
+  if (!canComment) {
+    throw new Error('You do not have permission to comment on this journal entry.');
   }
 
   const { data, error } = await supabaseAdmin
