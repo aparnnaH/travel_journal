@@ -80,6 +80,33 @@ export async function signInWithEmail(email: string, password: string) {
   return result;
 }
 
+// Emails a reset link. Supabase answers the same way whether or not the account
+// exists, so this never reveals who has one.
+export async function requestPasswordReset(email: string) {
+  return getSupabaseClient().auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+}
+
+// Returns the email of the signed-in session, including one a reset link just
+// started. getSession waits for the client to finish reading the link.
+export async function getSessionEmail() {
+  const { data } = await getSupabaseClient().auth.getSession();
+  return data.session?.user.email ?? null;
+}
+
+// Changes the password, then signs out every other device.
+export async function updatePassword(password: string) {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.auth.updateUser({ password });
+
+  if (!error) {
+    await supabase.auth.signOut({ scope: 'others' });
+  }
+
+  return { error };
+}
+
 // Signs out from Supabase and clears the app's server-readable session cookie.
 export async function signOut() {
   if (isDemoMode()) {
