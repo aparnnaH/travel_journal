@@ -40,6 +40,7 @@ import {
 } from '@/lib/journalDates';
 import { placeholderCountries } from '@/lib/placeholderData';
 import { hasJournalFavoriteTag, removeJournalFavoriteTags } from '@/lib/journalFavorites';
+import { track } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 import type { JournalEntry } from '@/types';
 import type { Friendship } from '@/types/friends';
@@ -382,6 +383,7 @@ export default function JournalEntriesPage() {
   const [demoSharedCopySaving, setDemoSharedCopySaving] = useState(false);
   const [exportingEntryId, setExportingEntryId] = useState<string | null>(null);
   const [demoPublishAccess, setDemoPublishAccess] = useState<{ userId: string; canPublish: boolean } | null>(null);
+  const savedShareFriendIdsRef = useRef<string[]>([]);
   const openedDeepLinkEntryIdRef = useRef<string | null>(null);
   const openedDeepLinkSharedEntryIdRef = useRef<string | null>(null);
   const deferredSearchQuery = useDeferredValue(searchQuery);
@@ -899,12 +901,14 @@ export default function JournalEntriesPage() {
     setEditSaving(false);
 
     if (!response.success || !response.data) {
+      track('action_failed', { action: 'journal_save' });
       setEditError(response.error || 'Could not update this journal entry.');
       return;
     }
 
     const updatedEntry = response.data as SavedEntry;
 
+    track('journal_entry_updated', { kind: 'content' });
     setEntries((current) => current.map((entry) => (entry.id === updatedEntry.id ? { ...entry, ...updatedEntry } : entry)));
     setOpenedEntry((current) => (current?.id === updatedEntry.id ? { ...current, ...updatedEntry } : current));
     setEditingEntry(null);
@@ -931,10 +935,12 @@ export default function JournalEntriesPage() {
     setDeleteSaving(false);
 
     if (!response.success) {
+      track('action_failed', { action: 'journal_delete' });
       setDeleteError(response.error || 'Could not delete this journal entry.');
       return;
     }
 
+    track('journal_entry_deleted');
     setEntries((current) => current.filter((entry) => entry.id !== entryPendingDelete.id));
     setEntryCount((current) => Math.max(0, current - 1));
     setCommentsByEntry((current) => {
@@ -967,6 +973,7 @@ export default function JournalEntriesPage() {
 
       const recipients = response.data ?? [];
       setSelectedShareFriendIds(recipients.map((recipient) => recipient.id));
+      savedShareFriendIdsRef.current = recipients.map((recipient) => recipient.id);
     } catch {
       setShareLoading(false);
       setSelectedShareFriendIds([]);
@@ -1049,9 +1056,19 @@ export default function JournalEntriesPage() {
       setShareSaving(false);
 
       if (!response.success) {
+        track('action_failed', { action: 'journal_share' });
         setShareError(response.error || 'Unable to save sharing settings.');
         return;
       }
+
+      const newRecipientCount = selectedShareFriendIds.filter(
+        (friendId) => !savedShareFriendIdsRef.current.includes(friendId)
+      ).length;
+      savedShareFriendIdsRef.current = selectedShareFriendIds;
+      if (newRecipientCount > 0) {
+        track('journal_shared_with_friend', { new_recipient_count: newRecipientCount });
+      }
+
 
       setShareNotice(selectedShareFriendIds.length > 0 ? 'Sharing updated.' : 'Sharing removed.');
     } catch {
@@ -1123,8 +1140,10 @@ export default function JournalEntriesPage() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      track('journal_entry_exported');
       setNotice(`Exported "${entry.title}" as standalone HTML.`);
     } catch {
+      track('action_failed', { action: 'journal_export' });
       setNotice('Could not export this journal entry.');
     } finally {
       setExportingEntryId(null);
@@ -1173,6 +1192,7 @@ export default function JournalEntriesPage() {
     }
 
     const savedComment = response.data;
+    track('journal_comment_added');
 
     setCommentsByEntry((current) => ({
       ...current,

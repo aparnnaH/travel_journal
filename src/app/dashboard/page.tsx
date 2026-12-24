@@ -26,6 +26,7 @@ import { Button, Card } from '@/components/ui';
 import { fetchFriends, updateFriendRequest } from '@/lib/friendService';
 import { fetchJournalEntries } from '@/lib/journalService';
 import { placeholderCountries } from '@/lib/placeholderData';
+import { track } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 import { useMapStore } from '@/store/mapStore';
 import { ATLAS_STAMP_COUNTRIES } from '@/data/stamps/atlasCountries';
@@ -234,6 +235,7 @@ export default function DashboardPage() {
     setAcceptingFriendshipId(null);
 
     if (response.success) {
+      track('friend_request_accepted', { source: 'dashboard' });
       await refreshFriends();
     }
   };

@@ -5,6 +5,7 @@
 // session state, polishing, clearing, and saving generated drafts to the journal.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CompanionChatMessage, CompanionTravelContext } from '@/lib/ai/types';
+import { track } from '@/lib/analytics';
 import { createJournalEntry } from '@/lib/journalService';
 import { generateSmartCompanionReply } from '@/lib/ai/companionChatService';
 import { polishJournalDraft } from '@/lib/ai/journalPolishService';
@@ -225,6 +226,10 @@ export function useTravelCompanionChat({ context, userId, onJournalEntrySaved }:
       const userMessage = buildUserMessage(cleanMessage);
       const nextHistory = [...messages, userMessage];
 
+      if (!messages.some((message) => message.role === 'user')) {
+        track('ai_chat_started');
+      }
+
       setMessages(nextHistory);
       setIsThinking(true);
 
@@ -244,6 +249,8 @@ export function useTravelCompanionChat({ context, userId, onJournalEntrySaved }:
           : null,
       });
 
+      track('ai_message_sent', { reply_source: smartReply ? 'ai' : 'local' });
+
       if (smartReply) {
         const polishedSmartReply = await polishWritingResponse(cleanMessage, smartReply, journalSession);
 
@@ -254,7 +261,11 @@ export function useTravelCompanionChat({ context, userId, onJournalEntrySaved }:
             content: polishedSmartReply,
           },
         ]);
-        setJournalSession(buildJournalSessionFromSmartReply(polishedSmartReply, journalSession));
+        const nextSession = buildJournalSessionFromSmartReply(polishedSmartReply, journalSession);
+        if (nextSession && nextSession.lastDraft !== journalSession?.lastDraft) {
+          track('ai_draft_generated', { source: 'ai' });
+        }
+        setJournalSession(nextSession);
         setIsThinking(false);
         return;
       }
@@ -269,6 +280,9 @@ export function useTravelCompanionChat({ context, userId, onJournalEntrySaved }:
               requiredMentions: getRequiredMentions(journalInteraction.nextSession ?? null),
             })
           : journalDraft;
+        if (journalDraft && polishedDraft !== journalSession?.lastDraft) {
+          track('ai_draft_generated', { source: 'local' });
+        }
         const nextResponse = applyPolishedDraftToResponse(journalResponse, journalDraft, polishedDraft);
 
         setMessages((current) => [...current, nextResponse]);
@@ -364,6 +378,7 @@ export function useTravelCompanionChat({ context, userId, onJournalEntrySaved }:
         return;
       }
 
+      track('journal_entry_created', { source: 'companion', has_photos: false, has_canva_pages: false });
       const savedEntry = result.data;
 
       if (savedEntry) {

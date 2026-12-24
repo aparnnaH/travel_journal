@@ -58,6 +58,7 @@ import {
 } from '@/lib/friendService';
 import { fetchJournalEntries, fetchJournalEntryShares, fetchSharedJournalEntries } from '@/lib/journalService';
 import { findCountryStamp } from '@/lib/stamps/matching';
+import { track } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 import { useMapStore } from '@/store/mapStore';
 import type { JournalEntry } from '@/types';
@@ -634,8 +635,17 @@ export default function FriendsPage() {
     setSubmitting(false);
 
     if (!response.success) {
+      track('action_failed', { action: 'friend_request' });
       setError(response.error || 'Unable to send friend request.');
       return;
+    }
+
+    // Sending to someone who already asked you accepts their request. An unknown
+    // email succeeds without data, and no request was created.
+    if (response.data?.status === 'accepted') {
+      track('friend_request_accepted', { source: 'friends' });
+    } else if (response.data) {
+      track('friend_request_sent');
     }
 
     setEmail('');
@@ -653,6 +663,7 @@ export default function FriendsPage() {
       return;
     }
 
+    track('friend_request_accepted', { source: 'friends' });
     setMessage('Friend request accepted.');
     await refreshFriends();
   };

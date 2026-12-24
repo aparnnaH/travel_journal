@@ -4,11 +4,11 @@
 'use client';
 
 import Link from 'next/link';
-import posthog from 'posthog-js';
 import React, { useEffect, useState } from 'react';
 import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
 import { signInWithEmail } from '@/lib/supabase';
+import { track } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter } from 'next/navigation';
 
@@ -53,6 +53,7 @@ export default function LoginPage() {
     try {
       const { data, error } = await signInWithEmail(email, password);
       if (error) {
+        track('action_failed', { action: 'login' });
         setError(error.message || 'Sign in failed');
         setLoading(false);
         return;
@@ -60,7 +61,6 @@ export default function LoginPage() {
 
       const user = data?.user;
       if (user) {
-        posthog.capture('user_logged_in', { method: 'email_password' });
         setUser({
           id: user.id,
           email: user.email || '',
@@ -68,6 +68,7 @@ export default function LoginPage() {
           avatar: user.user_metadata?.avatar_url || undefined,
           createdAt: (user.created_at as string) || new Date().toISOString(),
         });
+        track('user_logged_in');
       }
 
       setLoading(false);

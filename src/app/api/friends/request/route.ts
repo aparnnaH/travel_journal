@@ -12,7 +12,6 @@ import {
   mapFriendship,
 } from '@/lib/server/friendships';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
-import { captureServerEvent } from '@/lib/posthog-server';
 import type { FriendRequestAction } from '@/types/friends';
 
 type RequestBody = {
@@ -69,7 +68,6 @@ export async function POST(request: NextRequest) {
         }
 
         const profiles = await loadProfilesForFriendship(context.supabaseAdmin, data, context.user.id);
-        await captureServerEvent(request, context.user.id, 'friend_request_accepted', { auto_accepted: true });
         return NextResponse.json({ success: true, data: mapFriendship(data, context.user.id, profiles) });
       }
 
@@ -97,7 +95,6 @@ export async function POST(request: NextRequest) {
     }
 
     const profiles = await loadProfilesForFriendship(context.supabaseAdmin, data, context.user.id);
-    await captureServerEvent(request, context.user.id, 'friend_request_sent');
     return NextResponse.json({ success: true, data: mapFriendship(data, context.user.id, profiles) });
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : 'Unable to send friend request.', 500);
@@ -152,9 +149,6 @@ export async function PATCH(request: NextRequest) {
     }
 
     const profiles = await loadProfilesForFriendship(context.supabaseAdmin, data, context.user.id);
-    if (body.action === 'accept') {
-      await captureServerEvent(request, context.user.id, 'friend_request_accepted', { auto_accepted: false });
-    }
     return NextResponse.json({ success: true, data: mapFriendship(data, context.user.id, profiles) });
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : 'Unable to update friend request.', 500);

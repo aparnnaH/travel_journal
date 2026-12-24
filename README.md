@@ -278,8 +278,10 @@ npm run start
 ```bash
 npm run dev      # Start the Next.js dev server
 npm run lint     # Run ESLint
+npm test         # Run the analytics unit tests
 npm run build    # Create a production build
 npm run start    # Start the production server
+npm run analytics:dashboards  # Create the PostHog dashboards
 ```
 
 ## Environment Variable Reference
@@ -308,11 +310,17 @@ INSTAGRAM_APP_SECRET=<your-instagram-app-secret>
 NEXT_PUBLIC_INSTAGRAM_REDIRECT_URI=<your-app-url>/api/instagram/oauth/callback
 INSTAGRAM_SCOPES=instagram_business_basic
 NEXT_PUBLIC_APP_URL=<your-public-app-url>
+
+# Optional PostHog analytics (see docs/ANALYTICS.md)
+NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=<your-posthog-project-token>
+NEXT_PUBLIC_POSTHOG_HOST=https://us.i.posthog.com
+POSTHOG_PERSONAL_API_KEY=<only-for-npm-run-analytics:dashboards>
+POSTHOG_PROJECT_ID=<your-posthog-project-id>
 ```
 
 Public `NEXT_PUBLIC_*` values are exposed to the browser by design. Server-only
 values such as `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`,
-`CANVA_CLIENT_SECRET`, `CANVA_TOKEN_ENCRYPTION_KEY`, and
+`CANVA_CLIENT_SECRET`, `CANVA_TOKEN_ENCRYPTION_KEY`, `POSTHOG_PERSONAL_API_KEY`, and
 `INSTAGRAM_APP_SECRET` must stay in local or deployment secrets.
 
 ## API Routes
