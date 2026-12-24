@@ -10,6 +10,7 @@ import AppHeader from '@/components/layout/AppHeader';
 import PassportLoadingShell from '@/components/passport/PassportLoadingShell';
 import { COUNTRY_STAMPS } from '@/data/stamps/countries';
 import { normalizeCountryToStampId } from '@/lib/stamps/assets';
+import { useTrackOnce } from '@/hooks/analytics/useTrackOnce';
 import { useAuthStore } from '@/store/authStore';
 import { useMapStore } from '@/store/mapStore';
 
@@ -42,6 +43,8 @@ function PassportRouteContent() {
       router.replace('/login');
     }
   }, [router, user, isLoading]);
+
+  useTrackOnce('passport_opened', !isLoading && Boolean(user));
 
   if (isLoading || !user) {
     return <PassportRouteLoadingShell />;

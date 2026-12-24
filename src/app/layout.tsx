@@ -3,6 +3,7 @@
 // place for global fonts, metadata, analytics snippets, and app-wide providers.
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
+import AnalyticsProvider from "@/components/analytics/AnalyticsProvider";
 import AuthProvider from "@/components/AuthProvider";
 import {
   Playfair_Display,
@@ -71,6 +72,8 @@ export default function RootLayout({
         </noscript>
         {/* AuthProvider owns client-side Supabase session hydration for the whole app. */}
         <AuthProvider>{children}</AuthProvider>
+        {/* Consent-gated product analytics; does nothing until the visitor opts in. */}
+        <AnalyticsProvider />
       </body>
     </html>
   );
