@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFriendRouteContext, isRouteError, jsonError } from '@/lib/server/friendships';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { getOwnedJournalEntry, loadJournalShareRecipients, replaceJournalShares } from '@/lib/server/journalSharing';
 
 type ShareRequestBody = {
@@ -71,6 +72,10 @@ export async function POST(request: NextRequest) {
       permission: 'comment',
       sharedBy: context.user.id,
       supabaseAdmin: context.supabaseAdmin,
+    });
+
+    await captureServerEvent(request, context.user.id, 'journal_shared', {
+      recipient_count: body.friendIds?.length ?? 0,
     });
 
     return NextResponse.json({ success: true, data });

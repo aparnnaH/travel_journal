@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
+import posthog from 'posthog-js';
 import { getSupabaseClient, syncAuthCookie } from '@/lib/supabase';
 import { fetchProfile } from '@/lib/profileService';
 import { demoUser, enableDemoMode, isDemoMode, readDemoMapState, seedDemoLocalContext } from '@/lib/demoMode';
@@ -92,6 +93,18 @@ async function buildAuthUser(user: User): Promise<AuthUser> {
   };
 }
 
+// Links the PostHog person to the Supabase user id (stable key). Email and name
+// are person properties only, never event properties. Demo users share one fixed
+// id, so they are never identified.
+function identifyPostHogUser(authUser: AuthUser) {
+  if (!authUser.id || authUser.id === demoUser.id || !posthog.__loaded) return;
+
+  posthog.identify(authUser.id, {
+    email: authUser.email || undefined,
+    name: authUser.displayName || undefined,
+  });
+}
+
 // AuthProvider runs once near the root of the client tree. It initializes auth,
 // subscribes to future auth events, and renders children only after mounting the
 // app-wide cloud sync helper.
@@ -138,7 +151,9 @@ export default function AuthProvider({ children }: AuthProviderProps) {
         const { data } = await supabase.auth.getUser();
         const user = data?.user;
         if (user) {
-          setUser(await buildAuthUser(user));
+          const authUser = await buildAuthUser(user);
+          setUser(authUser);
+          identifyPostHogUser(authUser);
         } else {
           await syncAuthCookie(null);
           logout();
@@ -176,10 +191,13 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
           if (event === 'SIGNED_IN' && user) {
             setLoading(true);
-            setUser(await buildAuthUser(user));
+            const authUser = await buildAuthUser(user);
+            setUser(authUser);
+            identifyPostHogUser(authUser);
           }
 
           if (event === 'SIGNED_OUT') {
+            if (posthog.__loaded) posthog.reset();
             logout();
             router.replace('/login');
           }

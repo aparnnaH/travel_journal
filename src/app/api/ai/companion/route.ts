@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { CompanionArchiveSnapshot, CompanionChatRole } from '@/lib/ai/types';
 import { checkApiRateLimit, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
+import { captureAiGeneration, createAiTraceId } from '@/lib/posthog-server';
+import { logToPostHog } from '@/lib/posthog-logger';
 
 type OpenAIResponseContentItem = {
   type?: string;
@@ -20,6 +22,10 @@ type OpenAIResponseOutputItem = {
 type OpenAIResponsePayload = {
   output_text?: string;
   output?: OpenAIResponseOutputItem[];
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+  };
 };
 
 type CompanionRoutePayload = {
@@ -142,6 +148,9 @@ const stripReplyWrapper = (value: string) =>
 // Calls OpenAI's Responses API with archive, history, draft, and latest message
 // context. This stays server-side because it uses OPENAI_API_KEY.
 const callOpenAICompanion = async (params: {
+  request: NextRequest;
+  distinctId: string;
+  traceId: string;
   apiKey: string;
   model: string;
   message: string;
@@ -177,25 +186,79 @@ const callOpenAICompanion = async (params: {
     `User request: ${params.message}`,
   ].join('\n');
 
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${params.apiKey}`,
-    },
-    body: JSON.stringify({
+  const startedAt = Date.now();
+  let response: Response;
+
+  try {
+    response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: params.model,
+        instructions,
+        input,
+      }),
+    });
+  } catch (error) {
+    await captureAiGeneration(params.request, {
+      distinctId: params.distinctId,
+      traceId: params.traceId,
+      spanName: 'companion_reply',
       model: params.model,
-      instructions,
-      input,
-    }),
-  });
+      input: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: input },
+      ],
+      output: null,
+      latencySeconds: (Date.now() - startedAt) / 1000,
+      error: error instanceof Error ? error.name : 'fetch_failed',
+    });
+    throw error;
+  }
 
   if (!response.ok) {
+    await captureAiGeneration(params.request, {
+      distinctId: params.distinctId,
+      traceId: params.traceId,
+      spanName: 'companion_reply',
+      model: params.model,
+      input: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: input },
+      ],
+      output: null,
+      latencySeconds: (Date.now() - startedAt) / 1000,
+      httpStatus: response.status,
+      error: `OpenAI HTTP ${response.status}`,
+    });
+    logToPostHog('warn', 'companion openai request failed', {
+      http_status: response.status,
+      model: params.model,
+    });
     return null;
   }
 
   const payload = (await response.json()) as OpenAIResponsePayload;
   const reply = extractOutputText(payload);
+
+  await captureAiGeneration(params.request, {
+    distinctId: params.distinctId,
+    traceId: params.traceId,
+    spanName: 'companion_reply',
+    model: params.model,
+    input: [
+      { role: 'system', content: instructions },
+      { role: 'user', content: input },
+    ],
+    output: reply || null,
+    inputTokens: payload.usage?.input_tokens,
+    outputTokens: payload.usage?.output_tokens,
+    latencySeconds: (Date.now() - startedAt) / 1000,
+    httpStatus: response.status,
+  });
 
   return reply ? stripReplyWrapper(reply) : null;
 };
@@ -243,6 +306,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const reply = await callOpenAICompanion({
+      request,
+      distinctId: context.user.id,
+      traceId: createAiTraceId(),
       apiKey,
       model,
       message,

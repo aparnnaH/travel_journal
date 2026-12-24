@@ -6,6 +6,8 @@ import { DEMO_COOKIE_NAME, isDemoRequestCookie, isLocalHostName } from '@/lib/de
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
 import { checkApiRateLimitForRequest, resolveSameOriginPath } from '@/lib/server/apiSafety';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
+import { captureServerEvent } from '@/lib/posthog-server';
+import { logToPostHog } from '@/lib/posthog-logger';
 import {
   createCanvaLocalConnectionCookie,
   decodeCanvaOAuthCookie,
@@ -79,6 +81,8 @@ export async function GET(request: NextRequest) {
     }
 
     await saveCanvaConnection(context.supabaseAdmin, context.user.id, token);
+    await captureServerEvent(request, context.user.id, 'canva_connected');
+    logToPostHog('info', 'canva connection saved');
 
     returnUrl.searchParams.set('canva', 'connected');
     const response = NextResponse.redirect(returnUrl);
