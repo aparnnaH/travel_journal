@@ -22,6 +22,8 @@ import ScrapbookCanvas from '@/components/journal/canvas/ScrapbookCanvas';
 import PhotoTray from '@/components/journal/scrapbook/PhotoTray';
 import { useJournalLayoutStore } from '@/hooks/journal-layout/JournalLayoutStore';
 import { appendImportedTripToStorage, getScrapbookStorageKey } from '@/lib/ai/storage';
+import { track, trackCountryVisited } from '@/lib/analytics';
+import { findCountryStamp } from '@/lib/stamps/matching';
 import { useAuthStore } from '@/store/authStore';
 import { useMapStore } from '@/store/mapStore';
 import { fetchFriends } from '@/lib/friendService';
@@ -649,6 +651,8 @@ export default function JournalPage() {
   const insertedPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const scrapbookLoadedRef = useRef(false);
+  const hasTrackedScrapbookEditRef = useRef(false);
+  const isDraftFromTripImportRef = useRef(false);
   const hydratedWorkspaceEditEntryIdRef = useRef<string | null>(null);
   const [openedEntry, setOpenedEntry] = useState<SavedEntry | null>(null);
   const [acceptedFriends, setAcceptedFriends] = useState<Friendship[]>([]);
@@ -952,6 +956,7 @@ export default function JournalPage() {
     setCommentEntryId(null);
     setSavedEntryNotice(null);
     setImportedTripWorkspaceNotice(null);
+    isDraftFromTripImportRef.current = false;
     setDemoStarterDraftOpen(false);
     setError(null);
     setActiveTool('select');
@@ -976,6 +981,7 @@ export default function JournalPage() {
 
     setWorkspaceEditingEntry(null);
     setImportedTripWorkspaceNotice(null);
+    isDraftFromTripImportRef.current = false;
     setCanvaImportedPreview(null);
     setCanvaCoverPageIndex(0);
     setCanvaPreviewPageIndex(0);
@@ -1251,6 +1257,12 @@ export default function JournalPage() {
   }
 
   const updateCurrentPage = (updater: (page: ScrapbookPageData) => ScrapbookPageData) => {
+    // Dragging and typing update the board many times, so count one edit per visit.
+    if (!hasTrackedScrapbookEditRef.current) {
+      hasTrackedScrapbookEditRef.current = true;
+      track('scrapbook_edited');
+    }
+
     setScrapbookPages((current) =>
       current.map((page) => (page.id === activePageId ? updater(page) : page))
     );
@@ -1265,6 +1277,7 @@ export default function JournalPage() {
 
   const addPage = () => {
     const nextPage = createScrapbookPage(scrapbookPages.length + 1);
+    track('scrapbook_page_added');
     setScrapbookPages((current) => [...current, nextPage]);
     setActivePageId(nextPage.id);
     setSelectedItemId(null);
@@ -2056,6 +2069,8 @@ export default function JournalPage() {
       }
     }
 
+    isDraftFromTripImportRef.current = true;
+    track('trip_imported', { page_count: result.scrapbookPages.length });
     setScrapbookPages((current) => [...current, ...result.scrapbookPages]);
     setActivePageId(result.scrapbookPages[0].id);
     setSelectedItemId(null);
@@ -2233,6 +2248,7 @@ export default function JournalPage() {
   };
 
   const importCanvaDesign = async (design: CanvaDesign) => {
+    let isImported = false;
     setCanvaImportingDesignId(design.id);
     setCanvaError(null);
 
@@ -2323,9 +2339,15 @@ export default function JournalPage() {
       setLocalScrapbookBackupOpen(false);
       setCanvaImportingDesignId(null);
       setCanvaModalOpen(false);
+      isImported = true;
+      track('canva_design_imported', { page_count: result.scrapbookPages.length });
     } catch (error) {
       setCanvaImportingDesignId(null);
       setCanvaError(error instanceof Error ? error.message : 'Could not import this Canva design.');
+    } finally {
+      if (!isImported) {
+        track('action_failed', { action: 'canva_import' });
+      }
     }
   };
 
@@ -2421,6 +2443,17 @@ export default function JournalPage() {
     if (response.success && response.data) {
       const savedEntry = response.data as SavedEntry;
 
+      if (workspaceEditingEntry) {
+        track('journal_entry_updated', { kind: 'content' });
+      } else {
+        track('journal_entry_created', {
+          source: isDraftFromTripImportRef.current ? 'trip_import' : 'workspace',
+          has_photos: insertedJournalPhotos.length > 0,
+          has_canva_pages: Boolean(canvaImportedPreview?.dataUrls.length),
+        });
+        isDraftFromTripImportRef.current = false;
+      }
+
       setSavedEntryNotice({
         entry: savedEntry,
         message: workspaceEditingEntry ? 'Updated' : 'Saved',
@@ -2442,6 +2475,7 @@ export default function JournalPage() {
       return;
     }
 
+    track('action_failed', { action: 'journal_save' });
     setError(response.error || 'Could not save entry.');
   };
 
@@ -2479,6 +2513,7 @@ export default function JournalPage() {
     setRenameSaving(false);
 
     if (!response.success || !response.data) {
+      track('action_failed', { action: 'journal_save' });
       setRenameError(response.error || 'Could not rename this journal.');
       return;
     }
@@ -2488,6 +2523,7 @@ export default function JournalPage() {
     setOpenedEntry((current) => (current?.id === updatedEntry.id ? { ...current, ...updatedEntry } : current));
     setRenameTitleDraft(updatedEntry.title);
     setRenamingEntryId(null);
+    track('journal_entry_updated', { kind: 'title' });
   };
 
   const saveEditedEntry = async () => {
@@ -2536,6 +2572,7 @@ export default function JournalPage() {
     setEditSaving(false);
 
     if (!response.success || !response.data) {
+      track('action_failed', { action: 'journal_save' });
       setEditError(response.error || 'Could not update this journal entry.');
       return;
     }
@@ -2548,6 +2585,7 @@ export default function JournalPage() {
       message: 'Updated',
     });
     setEditingEntry(null);
+    track('journal_entry_updated', { kind: 'content' });
   };
 
   const requestDeleteEntry = (entry: SavedEntry) => {
@@ -2574,7 +2612,9 @@ export default function JournalPage() {
       link.remove();
       URL.revokeObjectURL(url);
       setSavedEntryNotice({ entry, message: 'Exported' });
+      track('journal_entry_exported');
     } catch {
+      track('action_failed', { action: 'journal_export' });
       setError('Could not export this journal entry.');
     } finally {
       setExportingEntryId(null);
@@ -2630,10 +2670,12 @@ export default function JournalPage() {
     setDeleteSaving(false);
 
     if (!response.success) {
+      track('action_failed', { action: 'journal_delete' });
       setDeleteError(response.error || 'Could not delete this journal entry.');
       return;
     }
 
+    track('journal_entry_deleted');
     setShareRecipientsByEntry((current) => {
       const nextRecipients = { ...current };
       delete nextRecipients[entryPendingDelete.id];
@@ -2694,8 +2736,15 @@ export default function JournalPage() {
     setShareSaving(false);
 
     if (!response.success) {
+      track('action_failed', { action: 'journal_share' });
       setShareError(response.error || 'Unable to save sharing settings.');
       return;
+    }
+
+    const savedFriendIds = new Set((shareRecipientsByEntry[entryId] ?? []).map((recipient) => recipient.id));
+    const newRecipientCount = selectedShareFriendIds.filter((friendId) => !savedFriendIds.has(friendId)).length;
+    if (newRecipientCount > 0) {
+      track('journal_shared_with_friend', { new_recipient_count: newRecipientCount });
     }
 
     setShareRecipientsByEntry((current) => ({
@@ -2744,6 +2793,7 @@ export default function JournalPage() {
     }
 
     const savedComment = response.data;
+    track('journal_comment_added');
 
     setCommentsByEntry((current) => ({
       ...current,
@@ -2861,6 +2911,7 @@ export default function JournalPage() {
   );
   const markImportedCountryVisited = (country: { id: string; name: string }) => {
     addVisitedCountry(country.id);
+    trackCountryVisited('trip_import', Boolean(findCountryStamp(country.id, country.name)));
     setCountryLabel(country.id, country.name);
     setForm((current) => ({
       ...current,
@@ -4266,6 +4317,7 @@ export default function JournalPage() {
                     className="rounded-lg border border-gold/20 bg-white/80 p-4 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-gold/40 hover:bg-white"
                     onClick={() => {
                       setImportedTripWorkspaceNotice(null);
+                      isDraftFromTripImportRef.current = false;
                       setCanvaImportedPreview(null);
                       setLocalScrapbookBackupOpen(false);
                       setBlankJournalWorkspaceOpen(true);

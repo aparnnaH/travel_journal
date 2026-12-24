@@ -5,6 +5,7 @@
 // editor can get help without leaving the current trip draft.
 import { type FormEvent, useMemo, useState } from 'react';
 import { BookOpen, Camera, Clipboard, Feather, MessageCircleQuestion, Plus, Sparkles, Wand2, type LucideIcon } from 'lucide-react';
+import { track } from '@/lib/analytics';
 import { askMemoryKeeper } from '@/lib/ai/memoryKeeperClient';
 import { Button } from '@/components/ui';
 import {
@@ -74,6 +75,7 @@ export default function MemoryKeeperCard({ context, draftText = '', onUseDraft, 
 
       setResult(response.result);
       setResultSource(response.method);
+      track('memory_keeper_used', { method: response.method });
     } catch {
       setError('Memory Keeper could not write that yet. Try another prompt.');
     } finally {

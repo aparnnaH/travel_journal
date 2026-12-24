@@ -15,6 +15,8 @@ import WorldAtlas from '@/components/maps/world/WorldAtlas';
 import CityExplorer from '@/components/maps/city/CityExplorer';
 import type { AtlasCountryReference } from '@/components/maps/world/WorldAtlas';
 import { findCountryStamp } from '@/lib/stamps/matching';
+import { useTrackOnce } from '@/hooks/analytics/useTrackOnce';
+import { track, trackCountryVisited } from '@/lib/analytics';
 import { fetchJournalEntries } from '@/lib/journalService';
 import { hasJournalFavoriteTag } from '@/lib/journalFavorites';
 import { useMapStore } from '@/store/mapStore';
@@ -285,6 +287,7 @@ export default function MapPage() {
   const [journalHighlightsError, setJournalHighlightsError] = useState('');
   const [isJournalHighlightsLoading, setIsJournalHighlightsLoading] = useState(false);
   const previousAtlasRevealPercentRef = useRef<number | null>(null);
+  useTrackOnce('map_opened', Boolean(user));
 
   // WorldAtlas reports neighbor relationships upward so page-level color
   // reconciliation can avoid adjacent countries sharing the same color.
@@ -727,6 +730,7 @@ export default function MapPage() {
 
     if (!wasVisited) {
       const stamp = findCountryStamp(countryId, resolvedCountryName, knownCountry?.code);
+      trackCountryVisited('map', Boolean(stamp));
 
       if (stamp) {
         setRevealedStamp({
@@ -763,6 +767,7 @@ export default function MapPage() {
 
     if (!wasVisited) {
       const stamp = findCountryStamp(countryId, countryName);
+      trackCountryVisited('map', Boolean(stamp));
 
       if (stamp) {
         setRevealedStamp({
@@ -780,6 +785,7 @@ export default function MapPage() {
   const handleVisitedCountrySelect = (countryId: string, countryName: string) => {
     handleMapCountryClick(countryId, countryName, countryNeighborIds[countryId] ?? []);
     setSelectedCountryId(countryId);
+    track('country_viewed');
   };
 
   const handleRequestCountryRemoval = (country: CountryRemovalConfirmation) => {

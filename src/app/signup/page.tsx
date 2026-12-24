@@ -8,6 +8,7 @@ import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
 import { signUpWithEmail, signInWithEmail } from '@/lib/supabase';
 import { createOrUpdateProfile } from '@/lib/profileService';
+import { track } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter } from 'next/navigation';
 
@@ -50,11 +51,18 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const { error } = await signUpWithEmail(email, password);
+      const { data: signUpData, error } = await signUpWithEmail(email, password);
       if (error) {
+        track('action_failed', { action: 'signup' });
         setError(error.message || 'Sign up failed');
         setLoading(false);
         return;
+      }
+
+      // A user with no identities means the email was already registered. When email
+      // confirmation is on, the SDK returns no user at all, so count that as a signup.
+      if (!signUpData.user || signUpData.user.identities?.length) {
+        track('user_signed_up');
       }
 
       // After signup, attempt to sign in to obtain a session/user
