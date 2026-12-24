@@ -11,8 +11,6 @@ import { placeholderCountries } from '@/lib/placeholderData';
 import { clampStringList, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
-import { captureServerEvent } from '@/lib/posthog-server';
-import { logToPostHog } from '@/lib/posthog-logger';
 
 const CANVA_SCHEMA_ERROR_MESSAGE =
   'Canva journal fields are not installed yet. Run supabase/canva_journal_entries.sql in Supabase, then try saving again.';
@@ -412,15 +410,6 @@ export async function POST(request: NextRequest) {
     insertPayload.canva_page_count = cleanCanvaPages.length || null;
   }
 
-  const createdEntryProperties = {
-    country_id: countryId,
-    mood,
-    tag_count: tags.length,
-    has_canva_design: Boolean(canvaDesignId),
-    inserted_photo_count: cleanInsertedPhotos.length,
-    instagram_embed_count: cleanInstagramEmbeds.length,
-  };
-
   const { data, error } = await context.supabaseAdmin
     .from('journal_entries')
     .insert([insertPayload])
@@ -461,9 +450,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      await captureServerEvent(request, context.user.id, 'journal_entry_created', createdEntryProperties);
-      logToPostHog('info', 'journal entry created', { ...createdEntryProperties, used_legacy_schema_fallback: true });
-
       return NextResponse.json({
         success: true,
         data: {
@@ -487,9 +473,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
-
-  await captureServerEvent(request, context.user.id, 'journal_entry_created', createdEntryProperties);
-  logToPostHog('info', 'journal entry created', { ...createdEntryProperties, used_legacy_schema_fallback: false });
 
   return NextResponse.json({ success: true, data: data?.[0] });
 }
@@ -892,8 +875,6 @@ export async function DELETE(request: NextRequest) {
   if (deleteError) {
     return NextResponse.json({ success: false, error: deleteError.message }, { status: 500 });
   }
-
-  await captureServerEvent(request, context.user.id, 'journal_entry_deleted');
 
   return NextResponse.json({ success: true });
 }

@@ -4,7 +4,6 @@
 'use client';
 
 import Link from 'next/link';
-import posthog from 'posthog-js';
 import React, { useEffect, useState } from 'react';
 import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
@@ -60,7 +59,6 @@ export default function LoginPage() {
 
       const user = data?.user;
       if (user) {
-        posthog.capture('user_logged_in', { method: 'email_password' });
         setUser({
           id: user.id,
           email: user.email || '',

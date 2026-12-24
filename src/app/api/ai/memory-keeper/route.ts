@@ -10,7 +10,6 @@ import {
 } from '@/services/memoryKeeperService';
 import { checkApiRateLimit, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
-import { captureAiGeneration, captureServerEvent, createAiTraceId } from '@/lib/posthog-server';
 
 type OpenAIResponseContentItem = {
   type?: string;
@@ -26,10 +25,6 @@ type OpenAIResponseOutputItem = {
 type OpenAIResponsePayload = {
   output_text?: string;
   output?: OpenAIResponseOutputItem[];
-  usage?: {
-    input_tokens?: number;
-    output_tokens?: number;
-  };
 };
 
 type MemoryKeeperRequestPayload = {
@@ -70,82 +65,38 @@ const hasTripContext = (context: MemoryKeeperTripContext | undefined): context i
 
 // Calls OpenAI for one memory-focused response.
 const callOpenAIText = async (params: {
-  request: NextRequest;
-  distinctId: string;
-  traceId: string;
-  action: string;
   apiKey: string;
   model: string;
   userPrompt: string;
 }) => {
-  const developerPrompt =
-    'You are Memory Keeper, a gentle travel companion inside a scrapbook-style travel journal. Only help with creative writing tasks: grammar, rewriting, captions, expanding notes, reflective prompts, journal entries, and memory summaries. Do not answer app help, setup, navigation, account, or how-to questions. Use the trip context, preserve facts, keep the tone warm and nostalgic, and return plain text only. For trip summaries, write a concise 3 to 5 line recap with themes and highlights; do not dump the raw itinerary, repeat day headers, or include app-building instructions.';
-  const startedAt = Date.now();
-  const generation = {
-    distinctId: params.distinctId,
-    traceId: params.traceId,
-    spanName: `memory_keeper_${params.action}`,
-    model: params.model,
-    input: [
-      { role: 'system' as const, content: developerPrompt },
-      { role: 'user' as const, content: params.userPrompt },
-    ],
-  };
-  let response: Response;
-
-  try {
-    response = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${params.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: params.model,
-        input: [
-          {
-            role: 'developer',
-            content: developerPrompt,
-          },
-          {
-            role: 'user',
-            content: params.userPrompt,
-          },
-        ],
-      }),
-    });
-  } catch (error) {
-    await captureAiGeneration(params.request, {
-      ...generation,
-      output: null,
-      latencySeconds: (Date.now() - startedAt) / 1000,
-      error: error instanceof Error ? error.name : 'fetch_failed',
-    });
-    throw error;
-  }
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${params.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: params.model,
+      input: [
+        {
+          role: 'developer',
+          content:
+            'You are Memory Keeper, a gentle travel companion inside a scrapbook-style travel journal. Only help with creative writing tasks: grammar, rewriting, captions, expanding notes, reflective prompts, journal entries, and memory summaries. Do not answer app help, setup, navigation, account, or how-to questions. Use the trip context, preserve facts, keep the tone warm and nostalgic, and return plain text only. For trip summaries, write a concise 3 to 5 line recap with themes and highlights; do not dump the raw itinerary, repeat day headers, or include app-building instructions.',
+        },
+        {
+          role: 'user',
+          content: params.userPrompt,
+        },
+      ],
+    }),
+  });
 
   if (!response.ok) {
-    await captureAiGeneration(params.request, {
-      ...generation,
-      output: null,
-      latencySeconds: (Date.now() - startedAt) / 1000,
-      httpStatus: response.status,
-      error: `OpenAI HTTP ${response.status}`,
-    });
     return null;
   }
 
   const payload = (await response.json()) as OpenAIResponsePayload;
   const text = extractOutputText(payload);
-
-  await captureAiGeneration(params.request, {
-    ...generation,
-    output: text || null,
-    inputTokens: payload.usage?.input_tokens,
-    outputTokens: payload.usage?.output_tokens,
-    latencySeconds: (Date.now() - startedAt) / 1000,
-    httpStatus: response.status,
-  });
 
   return text ? stripResponseWrapper(text) : null;
 };
@@ -189,8 +140,6 @@ export async function POST(request: NextRequest) {
   const model = process.env.OPENAI_MEMORY_KEEPER_MODEL || process.env.OPENAI_COMPANION_MODEL || process.env.OPENAI_POLISH_MODEL || 'gpt-5.2';
 
   if (!apiKey) {
-    await captureServerEvent(request, authContext.user.id, 'memory_keeper_generated', { action, method: 'template' });
-
     return NextResponse.json({
       success: true,
       result: fallback,
@@ -200,18 +149,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await callOpenAIText({
-      request,
-      distinctId: authContext.user.id,
-      traceId: createAiTraceId(),
-      action,
       apiKey,
       model,
       userPrompt: buildMemoryKeeperPromptInput(action, payload.context, selectedText),
-    });
-
-    await captureServerEvent(request, authContext.user.id, 'memory_keeper_generated', {
-      action,
-      method: result ? 'ai' : 'template',
     });
 
     return NextResponse.json({

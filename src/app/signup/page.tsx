@@ -4,7 +4,6 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import posthog from 'posthog-js';
 import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
 import { signUpWithEmail, signInWithEmail } from '@/lib/supabase';
@@ -57,8 +56,6 @@ export default function SignupPage() {
         setLoading(false);
         return;
       }
-
-      posthog.capture('user_signed_up', { method: 'email_password' });
 
       // After signup, attempt to sign in to obtain a session/user
       const signInResult = await signInWithEmail(email, password);
