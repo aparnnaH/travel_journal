@@ -24,7 +24,9 @@ create index if not exists friendships_status_idx on public.friendships(status);
 
 alter table public.friendships enable row level security;
 
--- Friendship RLS lets either participant see/change their relationship.
+-- Friendship RLS lets either participant see or end their relationship. Accepting
+-- and blocking go through the app's API (service role), so there is no update
+-- policy: with one, a requester could accept their own request.
 drop policy if exists "Users can view their friendships" on public.friendships;
 create policy "Users can view their friendships"
   on public.friendships for select
@@ -33,13 +35,9 @@ create policy "Users can view their friendships"
 drop policy if exists "Users can request friendships" on public.friendships;
 create policy "Users can request friendships"
   on public.friendships for insert
-  with check (auth.uid() = requester_id and requester_id <> addressee_id);
+  with check (auth.uid() = requester_id and requester_id <> addressee_id and status = 'pending');
 
 drop policy if exists "Users can update their friendships" on public.friendships;
-create policy "Users can update their friendships"
-  on public.friendships for update
-  using (auth.uid() = requester_id or auth.uid() = addressee_id)
-  with check (auth.uid() = requester_id or auth.uid() = addressee_id);
 
 drop policy if exists "Users can delete their friendships" on public.friendships;
 create policy "Users can delete their friendships"
@@ -66,7 +64,8 @@ create index if not exists journal_shares_entry_idx on public.journal_shares(jou
 
 alter table public.journal_shares enable row level security;
 
--- Share RLS lets owners and recipients see rows, while only owners manage them.
+-- Share RLS lets owners and recipients see rows, while only the entry's owner can
+-- create them. The API replaces shares instead of updating them.
 drop policy if exists "Users can view journal shares they participate in" on public.journal_shares;
 create policy "Users can view journal shares they participate in"
   on public.journal_shares for select
@@ -75,18 +74,66 @@ create policy "Users can view journal shares they participate in"
 drop policy if exists "Users can create journal shares" on public.journal_shares;
 create policy "Users can create journal shares"
   on public.journal_shares for insert
-  with check (auth.uid() = shared_by and shared_by <> shared_with);
+  with check (
+    auth.uid() = shared_by
+    and shared_by <> shared_with
+    and exists (
+      select 1
+      from public.journal_entries entry
+      where entry.id = journal_shares.journal_entry_id
+        and entry.user_id = auth.uid()
+    )
+    and exists (
+      select 1
+      from public.friendships friendship
+      where friendship.status = 'accepted'
+        and least(friendship.requester_id, friendship.addressee_id) = least(shared_by, shared_with)
+        and greatest(friendship.requester_id, friendship.addressee_id) = greatest(shared_by, shared_with)
+    )
+  );
 
 drop policy if exists "Users can update journal shares they created" on public.journal_shares;
-create policy "Users can update journal shares they created"
-  on public.journal_shares for update
-  using (auth.uid() = shared_by)
-  with check (auth.uid() = shared_by);
 
 drop policy if exists "Users can delete journal shares they created" on public.journal_shares;
 create policy "Users can delete journal shares they created"
   on public.journal_shares for delete
   using (auth.uid() = shared_by);
+
+-- Ending or blocking a friendship removes the shares between those two people,
+-- however the change is made.
+create or replace function public.revoke_shares_after_friendship_ends()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.status = 'accepted' then
+    return new;
+  end if;
+
+  delete from public.journal_shares
+  where (shared_by = old.requester_id and shared_with = old.addressee_id)
+     or (shared_by = old.addressee_id and shared_with = old.requester_id);
+
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists revoke_shares_after_friendship_ends on public.friendships;
+create trigger revoke_shares_after_friendship_ends
+  after update of status or delete on public.friendships
+  for each row execute function public.revoke_shares_after_friendship_ends();
+
+-- One-time cleanup: removes shares left behind by friendships that already ended.
+delete from public.journal_shares share
+where not exists (
+  select 1
+  from public.friendships friendship
+  where friendship.status = 'accepted'
+    and least(friendship.requester_id, friendship.addressee_id) = least(share.shared_by, share.shared_with)
+    and greatest(friendship.requester_id, friendship.addressee_id) = greatest(share.shared_by, share.shared_with)
+);
 
 -- Comment thread for owned or shared journal entries.
 create table if not exists public.journal_share_comments (

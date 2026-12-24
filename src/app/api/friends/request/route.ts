@@ -15,6 +15,7 @@ import {
 } from '@/lib/server/friendships';
 import { checkApiRateLimit } from '@/lib/server/apiSafety';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
+import { revokeSharesBetween } from '@/lib/server/journalSharing';
 import type { FriendRequestAction } from '@/types/friends';
 
 type RequestBody = {
@@ -167,6 +168,10 @@ export async function PATCH(request: NextRequest) {
 
     if (!data) {
       return jsonError('That friend request is no longer available.', 404);
+    }
+
+    if (body.action !== 'accept') {
+      await revokeSharesBetween(context.supabaseAdmin, data.requester_id, data.addressee_id);
     }
 
     const profiles = await loadProfilesForFriendship(context.supabaseAdmin, data, context.user.id);

@@ -235,7 +235,7 @@ export async function canAccessJournalEntry(supabaseAdmin: SupabaseClient, entry
     throw new Error(error.message);
   }
 
-  if (!data?.shared_by) {
+  if (!data?.shared_by || !(await isAcceptedFriend(supabaseAdmin, userId, String(data.shared_by)))) {
     return false;
   }
 
@@ -262,7 +262,7 @@ export async function canCommentOnJournalEntry(supabaseAdmin: SupabaseClient, en
     throw new Error(error.message);
   }
 
-  if (!data?.shared_by) {
+  if (!data?.shared_by || !(await isAcceptedFriend(supabaseAdmin, userId, String(data.shared_by)))) {
     return false;
   }
 
@@ -286,6 +286,27 @@ export async function getAcceptedFriendIds(supabaseAdmin: SupabaseClient, userId
       String(friendship.requester_id) === userId ? String(friendship.addressee_id) : String(friendship.requester_id)
     )
   );
+}
+
+// A share only counts while the friendship lasts, even if its row still exists.
+async function isAcceptedFriend(supabaseAdmin: SupabaseClient, userId: string, otherUserId: string) {
+  const acceptedFriendIds = await getAcceptedFriendIds(supabaseAdmin, userId);
+  return acceptedFriendIds.has(otherUserId);
+}
+
+// Removes every share between two people, in both directions. Without this,
+// becoming friends again would silently restore the old access.
+export async function revokeSharesBetween(supabaseAdmin: SupabaseClient, firstUserId: string, secondUserId: string) {
+  const { error } = await supabaseAdmin
+    .from('journal_shares')
+    .delete()
+    .or(
+      `and(shared_by.eq.${firstUserId},shared_with.eq.${secondUserId}),and(shared_by.eq.${secondUserId},shared_with.eq.${firstUserId})`
+    );
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 export async function loadJournalShareRecipients(supabaseAdmin: SupabaseClient, entryId: string, sharedBy: string) {
@@ -384,10 +405,17 @@ export async function loadSharedJournalEntries(
   const summary = options.summary ?? false;
   const search = options.search?.trim() ?? '';
   const searchScope = options.searchScope ?? 'all';
+  const acceptedFriendIds = await getAcceptedFriendIds(supabaseAdmin, userId);
+
+  if (acceptedFriendIds.size === 0) {
+    return { data: [], count: 0, hasMore: false };
+  }
+
   let sharesQuery = supabaseAdmin
     .from('journal_shares')
     .select('*', { count: 'exact' })
     .eq('shared_with', userId)
+    .in('shared_by', [...acceptedFriendIds])
     .order('created_at', { ascending: false });
 
   if (!search && limit) {
@@ -496,7 +524,7 @@ export async function loadSharedJournalEntry(
 
   const share = shareData as JournalShareRow | null;
 
-  if (!share) {
+  if (!share || !(await isAcceptedFriend(supabaseAdmin, userId, share.shared_by))) {
     return null;
   }
 
