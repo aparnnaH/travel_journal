@@ -8,6 +8,7 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 
 - `/` - public landing page with feature sections and visual previews
 - `/login` and `/signup` - Supabase-backed authentication
+- `/forgot-password` and `/reset-password` - Password reset by email
 - `/dashboard` - signed-in command center with atlas reveal progress, map, journal, passport, recent activity, profile, and Travel Circle shortcuts
 - `/profile` - editable profile details, avatar display, profile completeness, and account shortcuts
 - `/map` - scratch-map experience with visited countries, country explorer, city pins, and atlas controls
@@ -91,7 +92,7 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 
 ## Tech Stack
 
-- **Next.js 16.2.6** with App Router
+- **Next.js 16.5.3** with App Router
 - **React 19.2.4**
 - **TypeScript**
 - **Tailwind CSS 4**
@@ -251,8 +252,13 @@ That SQL adds:
 - `journal_share_comments`
 - indexes for friend/share/comment lookups
 - row-level security policies for user-owned access
+- a trigger that removes shares when a friendship ends
+
+It also deletes existing shares between people who are no longer friends.
 
 Run it after the base `profiles` and `journal_entries` tables exist, because the script references both.
+
+For password reset emails, open **Authentication > URL Configuration** in Supabase. Set the site URL, and add `<your-app-url>/reset-password` (and `http://localhost:3000/reset-password` for local use) to the redirect URLs. Supabase's built-in email is only meant for testing, so set up custom SMTP before opening signups.
 
 For Canva import/export support, run:
 
@@ -286,7 +292,7 @@ npm run start
 ```bash
 npm run dev      # Start the Next.js dev server
 npm run lint     # Run ESLint
-npm test         # Run the analytics unit tests
+npm test         # Run the unit tests
 npm run build    # Create a production build
 npm run start    # Start the production server
 npm run analytics:dashboards  # Create the PostHog dashboards

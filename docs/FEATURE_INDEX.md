@@ -21,7 +21,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 
 ## Authentication and sessions
 
-- **Routes:** `/login`, `/signup`
+- **Routes:** `/login`, `/signup`, `/forgot-password`, `/reset-password`
 - **Components:** `components/AuthProvider.tsx`, `components/layout/AppHeader.tsx` (sign-out)
 - **State:** `store/authStore.ts`
 - **Services / API:** `lib/supabase.ts`; `/api/auth/session`; `lib/server/auth.ts`, `lib/supabaseAdmin.ts`
@@ -120,7 +120,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **State:** page-local; `useMapStore` for comparison
 - **Services / API:** `lib/friendService.ts`; `/api/friends`, `/request`, `/countries`, `/[friendshipId]`; `lib/server/friendships.ts`
 - **Tables:** `friendships`, `profiles`; reads `map_states`
-- **Affects:** who can receive shares, Travel Audit friend comparison, dashboard requests
+- **Affects:** who can receive and read shares, Travel Audit friend comparison, dashboard requests
 
 ## Passport
 

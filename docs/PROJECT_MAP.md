@@ -77,6 +77,8 @@ There is no middleware/proxy file. Page protection is a client-side redirect to 
 | --- | --- | --- | --- |
 | `/` | public | `features/landing` | |
 | `/login`, `/signup` | public | `lib/supabase.ts` helpers | |
+| `/forgot-password` | public | emails a reset link | |
+| `/reset-password` | reset link or signed in | sets a new password; the link's token is in the URL hash | |
 | `/demo` | public | seeds demo, redirects to `/dashboard` | |
 | `/demo/friend-request` | public | demo friend-request scene | |
 | `/dashboard` | yes | `app/dashboard/page.tsx` | |
@@ -166,8 +168,8 @@ erDiagram
 | `profiles` | **not in repo**; RLS in `base_tables_rls.sql` | `id`, `email`, `display_name`, `avatar_url`, `created_at` |
 | `journal_entries` | **not in repo**; extended by `canva_journal_entries.sql`, `journal_trip_dates.sql` | `country_id`, `title`, `content`, `mood`, `tags`, `canva_*`, `trip_*_date` |
 | `map_states` | `map_states.sql` | One row per user; mirrors `ScratchMapState` |
-| `friendships` | `friends.sql` | `pending`, `accepted`, `blocked`; unique per pair |
-| `journal_shares` | `friends.sql` | Unique per entry + recipient; `view` or `comment` |
+| `friendships` | `friends.sql` | `pending`, `accepted`, `blocked`; unique per pair. Only the API can accept or block |
+| `journal_shares` | `friends.sql` | Unique per entry + recipient; `view` or `comment`. Counts only while the friendship is accepted; a trigger deletes shares when it ends |
 | `journal_share_comments` | `friends.sql` | Body 1–1000 characters |
 | `canva_connections` | `canva_connections.sql`, `canva_folders.sql` | AES-256-GCM encrypted tokens, folder ID |
 | `demo_journal_entries`, `demo_shared_journal_entries` | matching `.sql` files | JSON payloads; RLS on with no policies, so service role only |
@@ -271,8 +273,6 @@ Remove items as they are fixed.
 
 **Bugs or risks**
 
-- **Unfriending or blocking does not revoke shares.** `canAccessJournalEntry` checks `journal_shares` only, and nothing deletes those rows when a friendship ends.
-- **Friendship RLS is looser than the API.** The update policy lets either participant set any status, so a requester using the anon key could accept their own request.
 - **Canva on localhost switches you to demo mode.** `/api/canva/oauth/start` sets the demo cookie on local hosts, after which other API calls return 403.
 - **Locked stamps can look unlocked.** `/passport?stamp=<id>` displays the target as unlocked even if unvisited, and Travel Audit links locked goals that way.
 - **Companion reads raw content.** `normalizeJournalEntry` does not decode the embedded payload, so metadata can leak into excerpts and prompts.
@@ -286,7 +286,7 @@ Remove items as they are fixed.
 - `/journal` and `/journal/entries` duplicate entry helpers and HTML export. Change both.
 - Search and favorites filter in memory after loading all of a user's entries.
 - Rate limits are per server process.
-- `@tanstack/react-query`, `maplibre-gl` and `topojson-client` are installed but never imported.
+- `@tanstack/react-query` and `topojson-client` are installed but never imported.
 
 **Docs that disagree with the code**
 
