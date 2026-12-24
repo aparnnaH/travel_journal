@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFriendRouteContext, isRouteError, jsonError } from '@/lib/server/friendships';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
+import { captureServerEvent } from '@/lib/posthog-server';
 import { createJournalComment, loadJournalComments } from '@/lib/server/journalSharing';
 
 type CommentRequestBody = {
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest) {
       supabaseAdmin: context.supabaseAdmin,
       userId: context.user.id,
     });
+
+    await captureServerEvent(request, context.user.id, 'journal_comment_added');
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkApiRateLimit, clampStringList, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
+import { captureAiGeneration, captureServerEvent, createAiTraceId } from '@/lib/posthog-server';
 
 type OpenAIResponseContentItem = {
   type?: string;
@@ -19,6 +20,10 @@ type OpenAIResponseOutputItem = {
 type OpenAIResponsePayload = {
   output_text?: string;
   output?: OpenAIResponseOutputItem[];
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+  };
 };
 
 type PolishRequestPayload = {
@@ -239,44 +244,90 @@ const buildPolishPrompt = (input: OpenAIPolishInput) => {
 
 // Shared OpenAI text call for the polish prompts.
 const callOpenAIText = async (params: {
+  request: NextRequest;
+  distinctId: string;
+  traceId: string;
+  spanName: string;
   apiKey: string;
   model: string;
   developerPrompt: string;
   userPrompt: string;
 }) => {
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${params.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: params.model,
-      input: [
-        {
-          role: 'developer',
-          content: params.developerPrompt,
-        },
-        {
-          role: 'user',
-          content: params.userPrompt,
-        },
-      ],
-    }),
-  });
+  const startedAt = Date.now();
+  const generation = {
+    distinctId: params.distinctId,
+    traceId: params.traceId,
+    spanName: params.spanName,
+    model: params.model,
+    input: [
+      { role: 'system' as const, content: params.developerPrompt },
+      { role: 'user' as const, content: params.userPrompt },
+    ],
+  };
+  let response: Response;
+
+  try {
+    response = await fetch('https://api.openai.com/v1/responses', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: params.model,
+        input: [
+          {
+            role: 'developer',
+            content: params.developerPrompt,
+          },
+          {
+            role: 'user',
+            content: params.userPrompt,
+          },
+        ],
+      }),
+    });
+  } catch (error) {
+    await captureAiGeneration(params.request, {
+      ...generation,
+      output: null,
+      latencySeconds: (Date.now() - startedAt) / 1000,
+      error: error instanceof Error ? error.name : 'fetch_failed',
+    });
+    throw error;
+  }
 
   if (!response.ok) {
+    await captureAiGeneration(params.request, {
+      ...generation,
+      output: null,
+      latencySeconds: (Date.now() - startedAt) / 1000,
+      httpStatus: response.status,
+      error: `OpenAI HTTP ${response.status}`,
+    });
     return null;
   }
 
   const payload = (await response.json()) as OpenAIResponsePayload;
   const text = extractOutputText(payload);
 
+  await captureAiGeneration(params.request, {
+    ...generation,
+    output: text || null,
+    inputTokens: payload.usage?.input_tokens,
+    outputTokens: payload.usage?.output_tokens,
+    latencySeconds: (Date.now() - startedAt) / 1000,
+    httpStatus: response.status,
+  });
+
   return text ? stripHeadingFromBody(text) : null;
 };
 
 // Runs two polish prompts in parallel and keeps the better-scoring output.
-const polishWithOpenAI = async (input: OpenAIPolishInput) => {
+const polishWithOpenAI = async (
+  input: OpenAIPolishInput,
+  tracing: { request: NextRequest; distinctId: string }
+) => {
   const apiKey = process.env.OPENAI_API_KEY;
   const model = process.env.OPENAI_POLISH_MODEL || 'gpt-5.2';
 
@@ -293,14 +344,23 @@ const polishWithOpenAI = async (input: OpenAIPolishInput) => {
   const secondaryPrompt =
     'You are a quality checker and editor. Rewrite this travel journal draft to sound natural and polished while preserving every specific detail from the user note. Keep concise, warm, and personal. Return plain text only.';
 
+  // Both candidate generations belong to the same turn, so they share one trace id.
+  const traceId = createAiTraceId();
+
   const [primaryResult, secondaryResult] = await Promise.allSettled([
     callOpenAIText({
+      ...tracing,
+      traceId,
+      spanName: 'journal_polish_primary',
       apiKey,
       model,
       developerPrompt: primaryPrompt,
       userPrompt: sharedPrompt,
     }),
     callOpenAIText({
+      ...tracing,
+      traceId,
+      spanName: 'journal_polish_secondary',
       apiKey,
       model,
       developerPrompt: secondaryPrompt,
@@ -367,12 +427,20 @@ export async function POST(request: NextRequest) {
   const fallbackBody = basicPolishFallback(body);
 
   try {
-    const polishResult = await polishWithOpenAI({
-      body,
-      lastUserInput,
-      requiredMentions,
-    });
+    const polishResult = await polishWithOpenAI(
+      {
+        body,
+        lastUserInput,
+        requiredMentions,
+      },
+      { request, distinctId: context.user.id }
+    );
     const polishedBody = polishResult.polishedBody ?? fallbackBody;
+
+    await captureServerEvent(request, context.user.id, 'ai_journal_polished', {
+      method: polishResult.polishedBody ? polishResult.method : 'fallback',
+      required_mention_count: requiredMentions.length,
+    });
 
     return NextResponse.json({
       success: true,
