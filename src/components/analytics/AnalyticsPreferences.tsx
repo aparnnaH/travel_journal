@@ -24,7 +24,7 @@ export default function AnalyticsPreferences() {
     );
   }
 
-  const isAllowed = consent === 'granted';
+  const isAllowed = consent !== 'denied';
 
   return (
     <div className="flex flex-wrap items-center gap-4">

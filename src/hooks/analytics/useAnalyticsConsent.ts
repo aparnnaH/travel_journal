@@ -1,5 +1,5 @@
-// React view of the analytics choice. Returns 'loading' until hydration, so the
-// banner never flashes for someone who has already answered.
+// React view of the analytics choice. Returns 'loading' until hydration, so
+// the wrong setting never flashes.
 'use client';
 
 import { useSyncExternalStore } from 'react';

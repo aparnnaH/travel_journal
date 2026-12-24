@@ -72,7 +72,7 @@ export default function RootLayout({
         </noscript>
         {/* AuthProvider owns client-side Supabase session hydration for the whole app. */}
         <AuthProvider>{children}</AuthProvider>
-        {/* Consent-gated product analytics; does nothing until the visitor opts in. */}
+        {/* Product analytics; visitors can turn it off on /privacy. */}
         <AnalyticsProvider />
       </body>
     </html>

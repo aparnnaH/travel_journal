@@ -1,6 +1,6 @@
 # Analytics
 
-Travel Journal uses [PostHog](https://posthog.com) to answer three questions: who visits, which features they use, and whether they come back. Nothing is collected until a visitor opts in.
+Travel Journal uses [PostHog](https://posthog.com) to answer three questions: who visits, which features they use, and whether they come back. It runs automatically; visitors can turn it off at `/privacy`.
 
 - [Setup](#setup)
 - [Verify it works](#verify-it-works)
@@ -24,7 +24,7 @@ Travel Journal uses [PostHog](https://posthog.com) to answer three questions: wh
    | `POSTHOG_PERSONAL_API_KEY` | Dashboard script only | Personal API key, starts with `phx_`. **Secret** |
    | `POSTHOG_PROJECT_ID` | Dashboard script only | The number in your PostHog project URL |
 
-   Without a project token, analytics is off: no banner, no PostHog download, no requests. Leave the token out of local and preview environments, or use a second PostHog project, so test traffic stays out of your numbers.
+   Without a project token, analytics is off: no PostHog download, no requests. Leave the token out of local and preview environments, or use a second PostHog project, so test traffic stays out of your numbers.
 
    Give the personal key only these scopes: `dashboard:read`, `dashboard:write`, `insight:read`, `insight:write`. It belongs on your machine, not on the web host.
 
@@ -39,7 +39,7 @@ Travel Journal uses [PostHog](https://posthog.com) to answer three questions: wh
 
 ## Verify it works
 
-1. Run `npm run dev`, open the site, and choose **Allow** in the banner. If you don't see the banner, use `/privacy`. A Do Not Track or Global Privacy Control setting in your browser keeps analytics off.
+1. Run `npm run dev`, and open the site. A Do Not Track or Global Privacy Control setting in your browser keeps analytics off.
 2. Open **Activity** in PostHog. You should see a `$pageview` for each page you open.
 3. Sign in. You should see `$identify`, then `user_logged_in`, on a person whose ID is a UUID.
 4. Mark a country, save an entry, and message the companion. Compare what arrives with the [event catalog](#event-catalog).
@@ -54,9 +54,9 @@ Travel Journal uses [PostHog](https://posthog.com) to answer three questions: wh
 flowchart LR
   Pages["Pages and hooks"] -->|"track()"| Client["lib/analytics/client.ts"]
   Auth["useAuthStore"] --> Provider["AnalyticsProvider"]
-  Choice["Banner and /privacy"] --> Consent["consent.ts"]
+  Choice["/privacy switch"] --> Consent["consent.ts"]
   Provider -->|"user ID"| Client
-  Consent -->|"allow or stop"| Client
+  Consent -->|"on or off"| Client
   Client --> Sanitize["sanitize.ts"]
   Sanitize --> PostHog
 ```
@@ -67,12 +67,12 @@ flowchart LR
 | `src/lib/analytics/client.ts` | The only code that talks to PostHog |
 | `src/lib/analytics/consent.ts` | Stored choice and browser privacy signals |
 | `src/lib/analytics/sanitize.ts` | Final filter on every outgoing event |
-| `src/components/analytics/` | Provider with the banner, and the `/privacy` control |
+| `src/components/analytics/` | Provider that follows sign-in, and the `/privacy` switch |
 | `src/hooks/analytics/` | `useTrackOnce`, `useAnalyticsConsent` |
 | `scripts/posthog/dashboards.mjs` | Dashboard definitions |
 
 - **Page views** follow browser history, so Next.js client navigation is counted without any router code.
-- **Failures are contained.** PostHog loads separately after consent. If it is blocked or throws, tracking calls do nothing.
+- **Failures are contained.** PostHog loads separately from the page. If it is blocked or throws, tracking calls do nothing.
 - `next.config.ts` allows `https://*.posthog.com` in `connect-src`. Add your domain there if you put PostHog behind a proxy.
 
 ## Adding an event
@@ -145,16 +145,17 @@ The Supabase user ID is a random UUID. No email, name, or other profile field is
 
 ## Privacy
 
-- **Opt-in.** The banner offers Allow and No thanks equally. The choice can be changed at `/privacy`, linked from the banner and the Account menu, and applies to all open tabs.
-- **Browser signals.** Do Not Track and Global Privacy Control count as "no", even after an earlier Allow.
-- **No cookies.** PostHog uses `localStorage`, and only after consent.
+- **On by default.** Visitors are not asked. They can turn analytics off at `/privacy`, linked from the Account menu, and the choice applies to all open tabs.
+- **Consent laws.** Some places, including the EU and UK, generally require consent before storing an analytics ID in the browser. If you have visitors there, check whether you need to ask first.
+- **Browser signals.** Do Not Track and Global Privacy Control turn analytics off.
+- **No cookies.** PostHog keeps its random ID in `localStorage`.
 - **Two filters.** `events.ts` drops undeclared properties and values. `sanitize.ts` then blocks unknown events, strips query strings and fragments from URLs, reduces other sites' addresses to their domain, and drops page titles, time zones, and ad click IDs.
 - **Off in code:** autocapture, session recording, heatmaps, dead clicks, error capture, surveys, feature flags, and remotely loaded scripts.
 - **Location.** Lookup from IP address is turned off for every event. PostHog still receives the IP address with each request, as any web server does, which is why setup step 3 matters.
 
 Turning analytics off stops collection but does not delete past data. For a deletion request, delete the person with that user ID in PostHog.
 
-**Google Tag Manager is separate.** `src/app/layout.tsx` already loads a GTM container for every visitor, and this consent choice does not control it. Check what it contains. If it also loads PostHog, remove that tag or page views will be counted twice.
+**Google Tag Manager is separate.** `src/app/layout.tsx` already loads a GTM container for every visitor, and the `/privacy` switch does not control it. Check what it contains. If it also loads PostHog, remove that tag or page views will be counted twice.
 
 This is a description of the code, not legal advice.
 
@@ -162,19 +163,21 @@ This is a description of the code, not legal advice.
 
 Open **Dashboards** in PostHog. Product numbers leave out demo visitors.
 
+**Who can see them:** only people signed in to your PostHog project. The site has no analytics page, and the browser's project token can send events but not read them. To keep the numbers to yourself, don't invite members to the PostHog organization and leave dashboard sharing off. The setup script never creates a public link, and warns if a dashboard has one.
+
 | Dashboard | Shows | How to read it |
 | --- | --- | --- |
-| Website Overview | Visitors, sessions, registrations, referrers, pages, devices, demo traffic | Compare visitors with registrations to see whether traffic turns into accounts |
+| Website Overview | Visitors, sessions, registrations, journal entries created, referrers, pages, devices, demo traffic | Compare visitors with registrations to see whether traffic turns into accounts |
 | User Engagement | DAU, WAU, MAU, new and returning users, session length | DAU divided by MAU is stickiness: 0.2 means a typical monthly user visits about 6 days a month |
 | Feature Adoption | Users per feature, share of active users, usage over time, failures | Low adoption with few failures suggests people don't find the feature. Many failures suggest it is broken |
 | User Retention | Share of people returning each week | Look for the curve to flatten. If it reaches zero, people try the app and leave |
 | Conversion Funnels | Signup, first journal entry, companion draft to entry, entry to share | Work on the step with the biggest drop first |
 
-"Signed-in users seen" counts accounts that have signed in with analytics allowed. For the real number of accounts, use Supabase.
+"Signed-in users seen" counts accounts that have signed in with analytics on. For the real number of accounts, use Supabase.
 
 ## Limits
 
-- **Numbers are lower than reality.** People who decline or use a blocker are not counted. Use trends and ratios, not absolute totals.
+- **Numbers are lower than reality.** People who opt out or use a blocker are not counted. Use trends and ratios, not absolute totals.
 - **Signups with email confirmation on.** Supabase does not say whether the email was already registered, so a repeat signup is counted again.
 - **Funnels across devices** link only after the person signs in on each one.
 - **Small numbers mislead.** Wait for a few dozen users before acting on a retention or funnel percentage.

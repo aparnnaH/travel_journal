@@ -18,7 +18,7 @@ export default function PrivacyPage() {
             <AnalyticsPreferences />
           </section>
           <section>
-            <h2 className="text-2xl font-serif font-semibold">What we count when analytics are on</h2>
+            <h2 className="text-2xl font-serif font-semibold">What we count</h2>
             <ul className="mt-3 list-disc space-y-1 pl-6 text-ink/78">
               <li>Pages visited, the site that sent you here, and your browser and device type.</li>
               <li>Completed actions, such as saving an entry or sending a companion message.</li>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
               <li>Recordings of your screen, clicks, or typing.</li>
             </ul>
           </section>
-          <p className="text-ink/78">These usage analytics are processed by PostHog. Turning them off stops collection in this browser.</p>
+          <p className="text-ink/78">Usage analytics are on by default and processed by PostHog. Turning them off stops collection in this browser.</p>
         </div>
       </PageShell>
     </>

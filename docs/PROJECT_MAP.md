@@ -62,7 +62,7 @@ There is no middleware/proxy file. Page protection is a client-side redirect to 
 | `src/lib/*Service.ts` | Client fetch wrappers; most have demo-mode branches |
 | `src/lib/server` | Server-only auth, access checks, Canva, rate limits |
 | `src/lib/{ai,canvas,stamps,trip-parser}` | Domain logic: AI clients/storage, scrapbook model, stamp matching, itinerary parser |
-| `src/lib/analytics`, `src/components/analytics`, `src/hooks/analytics` | Consent-gated PostHog analytics. See [ANALYTICS.md](ANALYTICS.md) |
+| `src/lib/analytics`, `src/components/analytics`, `src/hooks/analytics` | PostHog analytics, on by default with an opt-out. See [ANALYTICS.md](ANALYTICS.md) |
 | `src/services` | Local AI generation, trip import, Canva-to-scrapbook conversion |
 | `src/store`, `src/hooks` | Zustand stores, companion chat hook, scrapbook tool store |
 | `src/data/stamps` | Atlas country list and stamp catalog |

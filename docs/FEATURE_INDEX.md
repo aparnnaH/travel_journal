@@ -172,7 +172,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 ## Analytics
 
 - **Route:** `/privacy`
-- **Components:** `components/analytics/AnalyticsProvider.tsx` (identity, banner; mounted in `app/layout.tsx`), `AnalyticsPreferences.tsx`
+- **Components:** `components/analytics/AnalyticsProvider.tsx` (identity; mounted in `app/layout.tsx`), `AnalyticsPreferences.tsx`
 - **Hooks:** `hooks/analytics/`
 - **Logic:** `lib/analytics/` (`events.ts` is the event catalog)
 - **External:** PostHog

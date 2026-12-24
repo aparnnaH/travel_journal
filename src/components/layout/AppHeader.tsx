@@ -52,7 +52,7 @@ const journalLinks = [
 const accountLinks = [
   { label: 'Profile', href: '/profile', description: 'Update your identity, photo, and details.', icon: UserRound },
   { label: 'Friends / Travel Circle', href: '/friends', description: 'Manage friends and shared journal access.', icon: UsersRound },
-  { label: 'Privacy', href: '/privacy', description: 'Choose whether to share usage analytics.', icon: ShieldCheck },
+  { label: 'Privacy', href: '/privacy', description: 'See what we count, or turn it off.', icon: ShieldCheck },
 ] satisfies HeaderLink[];
 
 // Creates a compact fallback avatar from the user's name or email.

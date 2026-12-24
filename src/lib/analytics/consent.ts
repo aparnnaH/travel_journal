@@ -1,5 +1,5 @@
-// Analytics consent. Nothing is collected until the visitor opts in, and a
-// Do Not Track or Global Privacy Control signal always counts as "no".
+// The visitor's analytics choice. Analytics runs by default ('unset'); turning it
+// off on /privacy, or a Do Not Track or Global Privacy Control signal, stops it.
 export type ConsentStatus = 'granted' | 'denied' | 'unset';
 
 export const ANALYTICS_CONSENT_STORAGE_KEY = 'travel-journal:analytics-consent';

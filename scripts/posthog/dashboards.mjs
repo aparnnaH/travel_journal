@@ -77,11 +77,13 @@ const letter = (index) => String.fromCharCode(65 + index);
 export const DASHBOARDS = [
   {
     name: 'Travel Journal: Website Overview',
-    description: 'Traffic, registrations, and where visitors come from. Covers visitors who allowed analytics.',
+    description: 'Traffic, registrations, and where visitors come from. Leaves out visitors who turned analytics off.',
     insights: [
       ['Unique visitors (30 days)', trends([users('$pageview', 'Visitors')], { display: 'BoldNumber' })],
       ['Signed-in users seen (all time)', trends([users('$identify', 'Signed-in users')], { display: 'BoldNumber', dateFrom: 'all' })],
       ['New registrations', trends([node('user_signed_up', 'Registrations')], { display: 'ActionsBar' })],
+      ['Journal entries created (30 days)', trends([node('journal_entry_created', 'Entries')], { display: 'BoldNumber' })],
+      ['Journal entries created per day', trends([node('journal_entry_created', 'Entries')], { display: 'ActionsBar' })],
       ['Page views and visitors', trends([node('$pageview', 'Page views'), users('$pageview', 'Visitors')])],
       ['Sessions', trends([node('$pageview', 'Sessions', { math: 'unique_session' })])],
       ['Referring sources', trends([users('$pageview', 'Visitors')], { display: 'ActionsBarValue', ...breakdown('$referring_domain') })],

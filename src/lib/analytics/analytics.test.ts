@@ -121,8 +121,7 @@ describe('client', () => {
   });
 
   it.each([
-    ['consent is missing', { consent: '' }],
-    ['consent is denied', { consent: 'denied' }],
+    ['the visitor opted out', { consent: 'denied' }],
     ['no token is set', { token: '' }],
     ['Do Not Track is on', { doNotTrack: '1' }],
   ])('never loads PostHog when %s', async (_name, options) => {
@@ -131,6 +130,14 @@ describe('client', () => {
     analytics.track('map_opened');
     await settleIdle();
     expect(calls).toEqual([]);
+  });
+
+  it('runs without asking the visitor anything', async () => {
+    const analytics = await load({ consent: '' });
+    analytics.setAnalyticsUser(null);
+    analytics.track('map_opened');
+    await settle();
+    expect(calls).toEqual(['init', 'capture:map_opened']);
   });
 
   it('identifies before sending queued events', async () => {
@@ -176,7 +183,7 @@ describe('client', () => {
     expect(calls.slice(2)).toEqual(['reset']);
   });
 
-  it('stops when consent is withdrawn and re-identifies when it returns', async () => {
+  it('stops on opt-out and re-identifies when turned back on', async () => {
     const analytics = await load();
     analytics.setAnalyticsUser('user-a');
     await settle();

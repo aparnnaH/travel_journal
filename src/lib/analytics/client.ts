@@ -1,5 +1,5 @@
 // The only module that talks to PostHog. Everything here is safe to call at any
-// time: without a project token, without consent, or if PostHog fails to load,
+// time: without a project token, after an opt-out, or if PostHog fails to load,
 // calls do nothing and never throw into the UI.
 import type { PostHog, PostHogConfig } from 'posthog-js';
 import { getConsentStatus } from '@/lib/analytics/consent';
@@ -22,7 +22,7 @@ let logoutRequested = false;
 
 export const isAnalyticsConfigured = () => PROJECT_TOKEN.length > 0;
 
-const canCollect = () => isAnalyticsConfigured() && getConsentStatus() === 'granted';
+const canCollect = () => isAnalyticsConfigured() && getConsentStatus() !== 'denied';
 
 // Analytics problems must never surface in the product.
 function safely(action: () => void) {
@@ -77,7 +77,7 @@ const config: Partial<PostHogConfig> = {
     canCollect() ? sanitizeEvent(capture, { isDemo: isDemoMode(), ownOrigin: window.location.origin }) : null,
 };
 
-// Loads PostHog after consent, once auth has resolved. Waiting for auth means the
+// Loads PostHog once auth has resolved, unless the visitor opted out. Waiting for auth means the
 // first page view is never credited to whoever used this browser last.
 function start() {
   if (client || loading || currentUserId === undefined || !canCollect()) return;
@@ -103,7 +103,7 @@ function start() {
     });
 }
 
-// Applies a consent change made in the banner, on /privacy, or in another tab.
+// Applies a choice made on /privacy or in another tab.
 export function syncAnalyticsConsent() {
   if (canCollect()) {
     safely(() => {

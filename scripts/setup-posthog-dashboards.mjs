@@ -70,13 +70,17 @@ async function main() {
       await api('/insights/', { ...insight, dashboards: [id] });
     }
 
-    const savedNames = getInsightNames(await api(`/dashboards/${id}/`));
+    const saved = await api(`/dashboards/${id}/`);
+    const savedNames = getInsightNames(saved);
     const notAttached = definition.insights.filter((insight) => !savedNames.has(insight.name));
     if (notAttached.length > 0) {
       throw new Error(`"${definition.name}" is missing: ${notAttached.map((insight) => insight.name).join(', ')}`);
     }
 
     console.log(`${existing ? 'Updated' : 'Created'} "${definition.name}": ${missing.length} added, ${existingNames.size} already there.`);
+    if (saved.is_shared) {
+      console.warn(`  Warning: this dashboard has a public link. Turn off sharing in PostHog to keep it private.`);
+    }
   }
 
   console.log(`Done. Open ${getApiHost()}/project/${process.env.POSTHOG_PROJECT_ID}/dashboard`);
