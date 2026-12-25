@@ -3,10 +3,11 @@
 // auth provider/session cookie flow used by the rest of the app.
 'use client';
 
+import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
-import { signUpWithEmail, signInWithEmail } from '@/lib/supabase';
+import { signUpWithEmail } from '@/lib/supabase';
 import { createOrUpdateProfile } from '@/lib/profileService';
 import { track } from '@/lib/analytics';
 import { useAuthStore } from '@/store/authStore';
@@ -28,12 +29,23 @@ const getRedirectPath = () => {
   return getSafeRedirectPath(new URLSearchParams(window.location.search).get('from'));
 };
 
+// Supabase refuses signups when it cannot send the confirmation email, and its
+// own wording does not help a visitor.
+const getSignupErrorMessage = (error: { code?: string; message?: string }) => {
+  if (error.code === 'over_email_send_rate_limit' || error.code === 'email_address_not_authorized') {
+    return 'We could not send your confirmation email right now. Please try again later.';
+  }
+
+  return error.message || 'Sign up failed';
+};
+
 // Renders the email/password signup form and handles account creation.
 export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
   const user = useAuthStore((s) => s.user);
   const isAuthLoading = useAuthStore((s) => s.isLoading);
   const setUser = useAuthStore((s) => s.setUser);
@@ -54,7 +66,7 @@ export default function SignupPage() {
       const { data: signUpData, error } = await signUpWithEmail(email, password);
       if (error) {
         track('action_failed', { action: 'signup' });
-        setError(error.message || 'Sign up failed');
+        setError(getSignupErrorMessage(error));
         setLoading(false);
         return;
       }
@@ -65,9 +77,14 @@ export default function SignupPage() {
         track('user_signed_up');
       }
 
-      // After signup, attempt to sign in to obtain a session/user
-      const signInResult = await signInWithEmail(email, password);
-      const user = signInResult.data?.user;
+      // Without a session, Supabase is waiting for the person to confirm their email.
+      if (!signUpData.session) {
+        setConfirmationEmail(email.trim());
+        setLoading(false);
+        return;
+      }
+
+      const user = signUpData.user;
 
       if (user) {
         const profile = {
@@ -95,7 +112,26 @@ export default function SignupPage() {
       <AppHeader />
       <div className="flex items-center justify-center py-16 px-4">
         <div className="w-full max-w-md px-6">
-          <h1 className="text-3xl font-serif text-ink mb-6">Create Account</h1>
+          <h1 className="text-3xl font-serif text-ink mb-6">{confirmationEmail ? 'Check your email' : 'Create Account'}</h1>
+          {confirmationEmail ? (
+          <div role="status" className="space-y-4 leading-6 text-ink/72">
+            <p>
+              If {confirmationEmail} is new here, we&apos;ve sent it a confirmation link. Open the link to finish creating
+              your account. Check your spam folder if you don&apos;t see it.
+            </p>
+            <p>
+              Already have an account?{' '}
+              <Link href="/login" className="font-semibold text-gold-deep underline">
+                Sign in
+              </Link>{' '}
+              or{' '}
+              <Link href="/forgot-password" className="font-semibold text-gold-deep underline">
+                reset your password
+              </Link>
+              .
+            </p>
+          </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Email"
@@ -112,7 +148,7 @@ export default function SignupPage() {
             required
           />
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
           <div className="flex items-center justify-between">
             <Button type="submit" isLoading={loading}>
@@ -123,6 +159,7 @@ export default function SignupPage() {
             </Button>
           </div>
         </form>
+          )}
       </div>
     </div>
     </div>
