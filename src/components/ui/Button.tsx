@@ -33,7 +33,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-gold hover:bg-gold-deep text-cream shadow-soft hover:shadow-md-soft',
+        'bg-gold hover:bg-gold-deep text-cream phone:text-ink shadow-soft hover:shadow-md-soft',
       secondary: 'bg-cream border-2 border-gold text-ink hover:bg-gold/10',
       outline: 'border-2 border-ink text-ink hover:bg-ink/5',
       ghost: 'text-ink hover:bg-cream/50 hover:shadow-sm-soft',

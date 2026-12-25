@@ -6,6 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import type { ExtendedFeature } from 'd3-geo';
 import { ComposableMap, Geographies, Geography, ZoomableGroup } from 'react-simple-maps';
+import { useTouchMap } from '@/hooks/useTouchMap';
 
 interface WorldAtlasProps {
   visitedCountries: string[];
@@ -184,8 +185,8 @@ function buildAtlasCountries(topology: Topology): AtlasCountryReference[] {
 }
 
 // Keeps zoom controls inside the supported map range.
-function clampMapZoom(zoom: number) {
-  return Math.min(maxMapZoom, Math.max(minMapZoom, zoom));
+function clampMapZoom(zoom: number, maxZoom: number) {
+  return Math.min(maxZoom, Math.max(minMapZoom, zoom));
 }
 
 // Renders the zoomable atlas and forwards country clicks to the map page.
@@ -200,6 +201,7 @@ export default function WorldAtlas({
   const [hoveredCountryName, setHoveredCountryName] = useState<string | null>(null);
   const [countryNeighborIds, setCountryNeighborIds] = useState<Record<string, string[]>>({});
   const [mapPosition, setMapPosition] = useState<MapPosition>(normalMapPosition);
+  const touchMap = useTouchMap({ zoom: mapPosition.zoom, maxZoom: maxMapZoom, zoomStep: mapZoomStep });
 
   useEffect(() => {
     // Fetches the same world-atlas TopoJSON used for rendering so neighbor and
@@ -239,18 +241,19 @@ export default function WorldAtlas({
     setHoveredCountryName(null);
   }
 
+  function moveMap(coordinates: [number, number], nextZoom: number) {
+    const zoom = clampMapZoom(nextZoom, touchMap.maxZoom);
+    // Touch screens cannot drag the full world view, so re-center it instead.
+    if (touchMap.isTouchLayout && zoom <= minMapZoom) return normalMapPosition;
+    return { coordinates, zoom };
+  }
+
   function handleZoomIn() {
-    setMapPosition((currentPosition) => ({
-      ...currentPosition,
-      zoom: clampMapZoom(currentPosition.zoom + mapZoomStep),
-    }));
+    setMapPosition((current) => moveMap(current.coordinates, touchMap.zoomIn(current.zoom)));
   }
 
   function handleZoomOut() {
-    setMapPosition((currentPosition) => ({
-      ...currentPosition,
-      zoom: clampMapZoom(currentPosition.zoom - mapZoomStep),
-    }));
+    setMapPosition((current) => moveMap(current.coordinates, touchMap.zoomOut(current.zoom)));
   }
 
   function handleResetView() {
@@ -258,21 +261,18 @@ export default function WorldAtlas({
   }
 
   function handleMapMoveEnd(nextPosition: MapPosition) {
-    setMapPosition({
-      coordinates: nextPosition.coordinates,
-      zoom: clampMapZoom(nextPosition.zoom),
-    });
+    setMapPosition(moveMap(nextPosition.coordinates, nextPosition.zoom));
   }
 
   const isMinZoom = mapPosition.zoom <= minMapZoom;
-  const isMaxZoom = mapPosition.zoom >= maxMapZoom;
+  const isMaxZoom = mapPosition.zoom >= touchMap.maxZoom;
   const isNormalMapView =
     mapPosition.zoom === normalMapPosition.zoom &&
     mapPosition.coordinates[0] === normalMapPosition.coordinates[0] &&
     mapPosition.coordinates[1] === normalMapPosition.coordinates[1];
 
   return (
-    <div className="rounded-[2rem] border border-ink/10 bg-cream p-4 shadow-soft">
+    <div className="rounded-[2rem] border border-ink/10 bg-cream p-4 phone:p-3 shadow-soft">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm uppercase tracking-[0.36em] text-gold/70">World Atlas</p>
@@ -281,7 +281,8 @@ export default function WorldAtlas({
         </div>
         <div className="flex flex-col gap-2 sm:mt-14 sm:items-end">
           <div className="rounded-full border border-ink/15 bg-white/80 px-4 py-2 text-xs uppercase tracking-[0.22em] text-ink/75">
-            {hoveredCountryName ?? 'Hover a country to reveal the atlas flow'}
+            {hoveredCountryName ??
+              (touchMap.isTouchLayout ? 'Pinch or press + to zoom, then tap a country' : 'Hover a country to reveal the atlas flow')}
           </div>
           <div aria-label="Map legend" className="flex flex-wrap gap-2 sm:justify-end">
             <div className="inline-flex items-center gap-2 rounded-xl border border-gold/15 bg-white/70 px-3 py-2 text-sm font-medium text-ink shadow-sm-soft">
@@ -300,7 +301,7 @@ export default function WorldAtlas({
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-[1.75rem] border border-gold/45 bg-[#F6ECD7] p-4">
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-gold/45 bg-[#F6ECD7] p-4 phone:p-1">
         <div className="absolute inset-0 overflow-hidden rounded-[1.5rem]">
           <svg viewBox="0 0 760 380" className="h-full w-full">
             {slantedGrid.map((line, index) => (
@@ -314,13 +315,15 @@ export default function WorldAtlas({
           projectionConfig={{ scale: 140, center: [0, 0] }}
           width={760}
           height={380}
-          className="relative h-[360px] w-full rounded-[1.5rem] bg-[#F4E6CC] sm:h-[420px] lg:h-[500px] xl:h-[560px]"
+          style={touchMap.mapStyle}
+          className="relative h-[360px] phone:h-[min(300px,60vh)] w-full rounded-[1.5rem] bg-[#F4E6CC] sm:h-[420px] lg:h-[500px] xl:h-[560px]"
         >
           <ZoomableGroup
             center={mapPosition.coordinates}
             zoom={mapPosition.zoom}
             minZoom={minMapZoom}
-            maxZoom={maxMapZoom}
+            maxZoom={touchMap.maxZoom}
+            filterZoomEvent={touchMap.filterZoomEvent}
             onMoveEnd={handleMapMoveEnd}
           >
             <Geographies geography={geoUrl}>

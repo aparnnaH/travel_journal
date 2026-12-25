@@ -694,7 +694,7 @@ export default function FriendsPage() {
     <div className="min-h-screen bg-cream">
       <AppHeader />
       {demoShareNotice ? (
-        <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-3xl rounded-2xl border border-gold/30 bg-white p-4 shadow-2xl sm:left-auto sm:right-6 sm:w-[420px]">
+        <div className="fixed bottom-4 phone:bottom-20 left-4 right-4 z-50 mx-auto max-w-3xl rounded-2xl border border-gold/30 bg-white p-4 shadow-2xl sm:left-auto sm:right-6 sm:w-[420px]">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F1EA] text-[#315F43]">
               <BookOpen className="h-5 w-5" aria-hidden="true" />
@@ -811,17 +811,17 @@ export default function FriendsPage() {
             </Card>
           </section>
 
-          <section className="grid gap-4 md:grid-cols-3">
+          <section className="grid gap-4 phone:grid-cols-3 phone:gap-2 md:grid-cols-3">
             {stats.map((stat) => {
               const Icon = stat.icon;
               return (
-                <div key={stat.label} className="rounded-3xl border border-gold/20 bg-white p-5 shadow-soft">
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-lg ${stat.tone}`}>
+                <div key={stat.label} className="rounded-3xl border border-gold/20 bg-white p-5 shadow-soft phone:rounded-2xl phone:p-3">
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-lg phone:hidden ${stat.tone}`}>
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
-                  <p className="mt-5 text-sm font-semibold uppercase tracking-[0.16em] text-ink/52">{stat.label}</p>
+                  <p className="mt-5 text-sm font-semibold uppercase tracking-[0.16em] text-ink/52 phone:mt-0 phone:text-xs phone:tracking-normal">{stat.label}</p>
                   <p className="mt-2 text-3xl font-semibold text-ink">{loading ? '-' : stat.value}</p>
-                  <p className="mt-1 text-sm text-ink/62">{stat.detail}</p>
+                  <p className="mt-1 text-sm text-ink/62 phone:hidden">{stat.detail}</p>
                 </div>
               );
             })}
@@ -1032,7 +1032,7 @@ function CountryCompareSection({
           </div>
         </div>
 
-        <div className="p-5 sm:p-6">
+        <div className="p-5 phone:min-w-0 sm:p-6">
           {compareError ? (
             <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">{compareError}</p>
           ) : null}
@@ -1246,7 +1246,7 @@ function CountrySpreadDrawer({
   const isCenter = drawer.variant === 'center';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/45 backdrop-blur-sm" role="presentation" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-ink/45 backdrop-blur-sm phone:mb-0!" role="presentation" onClick={onClose}>
       <aside
         aria-label={`${drawer.title} countries`}
         aria-modal="true"
@@ -1367,14 +1367,14 @@ function TravelCircleBadgeProgress({ badges }: { badges: TravelTwinBadge[] }) {
 
   return (
     <div className="rounded-lg border border-gold/20 bg-white/90 p-4">
-      <div className="mt-3 flex flex-col gap-2 md:flex-row md:flex-wrap xl:flex-nowrap">
+      <div className="mt-3 flex flex-col gap-2 phone:flex-row phone:overflow-x-auto phone:pb-2 md:flex-row md:flex-wrap xl:flex-nowrap">
         {badges
           .slice()
           .sort((a, b) => Number(b.unlocked) - Number(a.unlocked))
           .map((badge) => (
             <div
               key={badge.id}
-              className={`rounded-2xl border px-3 py-4 xl:flex-1 ${
+              className={`rounded-2xl border px-3 py-4 phone:w-44 phone:shrink-0 xl:flex-1 ${
                 badge.unlocked
                   ? 'border-[#315F43] bg-[#E8F1EA] shadow-sm shadow-[#315F43]/10'
                   : 'border-gold/20 bg-[#FCF8EE] text-ink/60'
@@ -1465,7 +1465,7 @@ function CountryListPanel({
         </span>
       </div>
       {countries.length > 0 ? (
-        <div className="relative z-10 mt-4 flex flex-wrap gap-2">
+        <div className="relative z-10 mt-4 flex flex-wrap gap-2 phone:flex-nowrap phone:overflow-x-auto phone:pb-2 phone:*:shrink-0">
           {countries.slice(0, 8).map((country) => (
             <CountryPassportStamp key={country.id} country={country} featured={isCenter} />
           ))}
@@ -1503,7 +1503,7 @@ function CountryPassportStamp({ country, featured = false }: { country: FriendCo
           featured ? 'shadow-[0_12px_24px_rgba(61,43,14,0.18)]' : 'shadow-sm'
         }`}
       >
-        <span className="block origin-top-left scale-[0.59]">
+        <span className="block origin-top-left scale-[0.59] max-sm:scale-[0.7] max-[32.6rem]:scale-[0.8]">
           <StampRenderer stamp={stamp} />
         </span>
       </span>

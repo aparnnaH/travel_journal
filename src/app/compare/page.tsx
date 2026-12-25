@@ -431,7 +431,7 @@ export default function ComparePage() {
           </section>
 
           <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_390px]">
-            <Card className="bg-white/90">
+            <Card className="bg-white/90 phone:min-w-0">
               <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold-deep">Journal next ideas</p>
@@ -452,7 +452,7 @@ export default function ComparePage() {
                     ))}
                   </div>
                 ) : journalGaps.length > 0 ? (
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid gap-3 phone:flex phone:overflow-x-auto phone:pb-2 md:grid-cols-2">
                     {journalGaps.map((gap) => (
                       <JournalGapCard key={`${gap.countryId}-${gap.stamp.id}`} gap={gap} onWriteStory={() => router.push('/journal')} />
                     ))}
@@ -881,7 +881,7 @@ function StampGoalRow({ onClick, stamp }: { onClick: () => void; stamp: CountryS
 
 function JournalGapCard({ gap, onWriteStory }: { gap: JournalGap; onWriteStory: () => void }) {
   return (
-    <div className="flex min-h-40 flex-col rounded-lg border border-gold/16 bg-cream/36 p-4">
+    <div className="flex min-h-40 flex-col rounded-lg border phone:w-72 phone:shrink-0 border-gold/16 bg-cream/36 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-lg font-serif font-semibold text-ink">{gap.countryName}</p>
@@ -897,7 +897,7 @@ function JournalGapCard({ gap, onWriteStory }: { gap: JournalGap; onWriteStory: 
 
       <div className="mt-3 flex flex-1 items-center justify-center overflow-hidden rounded-lg border border-gold/12 bg-white/52 py-3">
         <span aria-label={`${gap.countryName} passport stamp`} className="block h-[150px] w-[130px] overflow-hidden rounded-lg shadow-sm">
-          <span className="block origin-top-left scale-[0.68]">
+          <span className="block origin-top-left scale-[0.68] max-sm:scale-[0.81] max-[32.6rem]:scale-[0.93]">
             <StampRenderer stamp={gap.stamp} />
           </span>
         </span>

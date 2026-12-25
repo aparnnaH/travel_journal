@@ -1073,7 +1073,7 @@ export default function MapPage() {
                           type="button"
                           aria-label={`Remove ${country.name}`}
                           onClick={() => handleRequestCountryRemoval({ ids: country.sourceIds, name: country.name })}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-ink/45 transition hover:bg-white hover:text-ink focus:outline-none focus:ring-2 focus:ring-gold"
+                          className="flex h-7 w-7 phone:h-11 phone:w-11 shrink-0 items-center justify-center rounded-lg text-sm font-semibold text-ink/45 transition hover:bg-white hover:text-ink focus:outline-none focus:ring-2 focus:ring-gold"
                         >
                           X
                         </button>

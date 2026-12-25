@@ -7,6 +7,7 @@ import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type HTMLFlipBookComponent from 'react-pageflip';
 import { CountryStamp } from '@/types/stamps';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { sortStampsByRegion } from '@/lib/stamps/utils';
 import PassportStamp from './PassportStamp';
 import LockedStamp from './LockedStamp';
@@ -261,6 +262,11 @@ const RegionFlipBook: React.FC<RegionFlipBookProps> = ({
   const [currentPage, setCurrentPage] = useState(initialPageIndex);
   const [orientation, setOrientation] = useState<PageFlipOrientation>('landscape');
   const regionId = getRegionId(region);
+  // Phone pages need to be taller for their width to fit both rows of stamps.
+  const isPhone = useMediaQuery('(max-width: 560px)');
+  // A phone held sideways has no room for two pages, so ask for one wide page.
+  const isSidewaysPhone = useMediaQuery('(min-width: 561px) and (max-height: 499px) and (pointer: coarse)');
+  const layoutKey = isPhone ? '-phone' : isSidewaysPhone ? '-sideways' : '';
   const isPortrait = orientation === 'portrait';
   const spreadStartPage = isPortrait ? currentPage + 1 : Math.floor(currentPage / 2) * 2 + 1;
   const spreadEndPage = isPortrait ? spreadStartPage : Math.min(spreadStartPage + 1, totalPages);
@@ -321,14 +327,14 @@ const RegionFlipBook: React.FC<RegionFlipBookProps> = ({
 
       <div className={styles.bookStack} aria-label={`${region} passport book`}>
         <HTMLFlipBook
-          key={`${region}-${targetStampId ?? 'default'}-${initialPageIndex}`}
+          key={`${region}-${targetStampId ?? 'default'}-${initialPageIndex}${layoutKey}`}
           className={styles.flipBook}
           style={{}}
           startPage={initialPageIndex}
           size="stretch"
           width={500}
-          height={620}
-          minWidth={320}
+          height={isPhone ? 740 : 620}
+          minWidth={isSidewaysPhone ? 500 : 320}
           maxWidth={520}
           minHeight={500}
           maxHeight={660}

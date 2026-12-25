@@ -14,7 +14,7 @@ const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
   ({ variant = 'default', className, children, ...props }, ref) => {
     const variants = {
       default: 'bg-cream text-ink border border-gold/20',
-      gold: 'bg-gold text-cream shadow-soft',
+      gold: 'bg-gold text-cream phone:text-ink shadow-soft',
       outline: 'border border-gold text-ink bg-white',
     };
 

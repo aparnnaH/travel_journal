@@ -172,6 +172,7 @@ export default function AppHeader() {
   }, [clearCloseTimer, closeMenus, pinnedMenu]);
 
   return (
+    <>
     <header className="sticky top-0 z-40 border-b border-gold/10 bg-cream/90 backdrop-blur-xl">
       <div className="container mx-auto flex min-h-16 items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link href="/" className="flex shrink-0 items-center gap-2 text-ink" onClick={closeMenus}>
@@ -347,7 +348,7 @@ export default function AppHeader() {
             <>
               <Link
                 href="/profile"
-                className="flex min-w-0 items-center gap-2.5 rounded-full border border-gold/30 bg-white/70 py-1.5 pl-1.5 pr-3 text-left shadow-sm transition-colors hover:border-gold/60"
+                className="flex min-w-0 items-center gap-2.5 rounded-full border border-gold/30 bg-white/70 py-1.5 pl-1.5 pr-3 text-left phone:pr-1.5 shadow-sm transition-colors hover:border-gold/60"
                 aria-label={`Signed in as ${accountLabel}`}
               >
                 <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gold/25 bg-cream text-xs font-semibold text-gold-deep">
@@ -363,7 +364,7 @@ export default function AppHeader() {
                   )}
                   <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-white bg-green-600" aria-hidden="true" />
                 </span>
-                <span className="min-w-0 leading-tight">
+                <span className="min-w-0 leading-tight phone:hidden">
                   <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-gold-deep">
                     {isDemoUser ? 'Demo mode' : 'Signed in'}
                   </span>
@@ -399,10 +400,12 @@ export default function AppHeader() {
           </Button>
         </div>
       </div>
+    </header>
+      {/* Outside <header>: its backdrop blur would trap this fixed panel inside the bar. */}
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 bg-ink/20 backdrop-blur-sm lg:hidden" role="presentation" onClick={closeMenus}>
+        <div className="fixed inset-0 z-[60] bg-ink/20 backdrop-blur-sm lg:hidden" role="presentation" onClick={closeMenus}>
           <aside
-            className="ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto border-l border-gold/16 bg-cream p-5 shadow-xl"
+            className="ml-auto flex h-full w-full max-w-sm flex-col overflow-y-auto overscroll-contain border-l border-gold/16 bg-cream p-5 shadow-xl"
             aria-label="Mobile navigation"
             onClick={(event) => event.stopPropagation()}
           >
@@ -518,6 +521,6 @@ export default function AppHeader() {
           </aside>
         </div>
       ) : null}
-    </header>
+    </>
   );
 }

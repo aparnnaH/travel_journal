@@ -382,49 +382,55 @@
   }
 }
 
+/* Phones: fewer lines of small print, at a readable size. */
 @media (max-width: 520px) {
   .renderer {
     width: 140px;
   }
 
   .artworkPlate {
-    inset: 28px 20px 48px;
+    inset: 32px 18px 42px;
   }
 
   .topRail {
     top: 15px;
     left: 15px;
     right: 15px;
-    font-size: 0.4rem;
+    font-size: 0.56rem;
+  }
+
+  .topRail b,
+  .editionName,
+  .culturalBand {
+    display: none;
   }
 
   .countryCode {
     left: 15px;
-    top: 38px;
-    font-size: 0.5rem;
+    top: 34px;
+    font-size: 0.66rem;
   }
 
   .copyBlock {
-    left: 17px;
-    right: 17px;
-    bottom: 25px;
+    left: 15px;
+    right: 15px;
+    bottom: 16px;
   }
 
   .countryName {
     font-size: 0.78rem;
   }
 
-  .regionLabel,
-  .editionName {
-    font-size: 0.42rem;
+  .locked .countryName {
+    font-size: 0.64rem;
   }
 
-  .culturalBand {
-    left: 13px;
-    right: 13px;
-    bottom: 12px;
-    gap: 3px;
-    font-size: 0.38rem;
+  .regionLabel {
+    font-size: 0.6rem;
+  }
+
+  .lockedVeil span {
+    font-size: 0.68rem;
   }
 
   .cancellation {
