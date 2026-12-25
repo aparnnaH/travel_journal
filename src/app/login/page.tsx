@@ -4,7 +4,7 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
 import { signInWithEmail } from '@/lib/supabase';
@@ -28,6 +28,10 @@ const getRedirectPath = () => {
   return getSafeRedirectPath(new URLSearchParams(window.location.search).get('from'));
 };
 
+// Set after an account is deleted, which ends with a full page load to this page.
+const subscribeToNothing = () => () => undefined;
+const wasAccountDeleted = () => new URLSearchParams(window.location.search).has('accountDeleted');
+
 // Renders the email/password login form and handles Supabase sign-in.
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -38,6 +42,7 @@ export default function LoginPage() {
   const isAuthLoading = useAuthStore((s) => s.isLoading);
   const setUser = useAuthStore((s) => s.setUser);
   const router = useRouter();
+  const accountDeleted = useSyncExternalStore(subscribeToNothing, wasAccountDeleted, () => false);
 
   useEffect(() => {
     if (!isAuthLoading && user) {
@@ -85,6 +90,11 @@ export default function LoginPage() {
       <div className="flex items-center justify-center py-16 px-4">
         <div className="w-full max-w-md px-6">
           <h1 className="text-3xl font-serif text-ink mb-6">Sign In</h1>
+          {accountDeleted && (
+            <p role="status" className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
+              Your account and its data have been deleted.
+            </p>
+          )}
           <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Email"

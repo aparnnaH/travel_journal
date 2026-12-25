@@ -150,6 +150,14 @@ export default function SignupPage() {
 
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
+          <p className="text-sm text-ink/65">
+            Read how we handle your data in our{' '}
+            <Link href="/privacy" className="font-semibold text-gold-deep underline">
+              privacy policy
+            </Link>
+            .
+          </p>
+
           <div className="flex items-center justify-between">
             <Button type="submit" isLoading={loading}>
               Create account

@@ -10,7 +10,8 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 - `/login` and `/signup` - Supabase-backed authentication
 - `/forgot-password` and `/reset-password` - Password reset by email
 - `/dashboard` - signed-in command center with atlas reveal progress, map, journal, passport, recent activity, profile, and Travel Circle shortcuts
-- `/profile` - editable profile details, avatar display, profile completeness, and account shortcuts
+- `/profile` - editable profile details, avatar display, profile completeness, and account shortcuts and account deletion
+- `/privacy` - privacy policy and analytics control
 - `/map` - scratch-map experience with visited countries, country explorer, city pins, and atlas controls
 - `/journal` - Canva journal studio, journal entries, scrapbook canvas, trip import, standalone HTML export, entry sharing, shared entries, and comments
 - `/passport` - passport stamp collection with Collection Ledger progress, locked/unlocked stamp states, and map-to-stamp reveal links
@@ -340,6 +341,7 @@ values such as `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`,
 ## API Routes
 
 - `/api/profile` - profile read/update flow
+- `/api/account` - permanent account deletion
 - `/api/journal` - journal persistence
 - `/api/journal/share` - replace/load journal share recipients
 - `/api/journal/shared` - shared journal entries accessible to the current user
