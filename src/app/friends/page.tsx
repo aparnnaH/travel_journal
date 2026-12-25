@@ -642,14 +642,15 @@ export default function FriendsPage() {
 
     // Sending to someone who already asked you accepts their request. An unknown
     // email succeeds without data, and no request was created.
-    if (response.data?.status === 'accepted') {
+    const isAccepted = response.data?.status === 'accepted';
+    if (isAccepted) {
       track('friend_request_accepted', { source: 'friends' });
     } else if (response.data) {
       track('friend_request_sent');
     }
 
     setEmail('');
-    setMessage('Friend request sent.');
+    setMessage(isAccepted ? 'Friend request accepted.' : 'If this traveler has an account, your request is on its way.');
     await refreshFriends();
   };
 

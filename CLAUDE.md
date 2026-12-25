@@ -42,6 +42,6 @@ npm test
 npm run build
 ```
 
-Tests cover analytics only. Lint and type-check changed code, run a build for route or API changes, and check UI changes in the browser.
+Tests cover analytics, shared-entry access and the friend email check only. Lint and type-check changed code, run a build for route or API changes, and check UI changes in the browser.
 
 When routes, tables, stores or feature ownership change, update the two docs above in the same change.

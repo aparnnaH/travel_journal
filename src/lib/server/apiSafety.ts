@@ -30,6 +30,10 @@ const API_RATE_LIMIT_POLICIES = {
     limit: 12,
     windowMs: 60_000,
   },
+  'friend-request': {
+    limit: 8,
+    windowMs: 10 * 60_000,
+  },
 } as const;
 
 type ApiRateLimitPolicy = keyof typeof API_RATE_LIMIT_POLICIES;

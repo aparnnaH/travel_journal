@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFriendRouteContext, getFriendshipById, isRouteError, jsonError } from '@/lib/server/friendships';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
+import { revokeSharesBetween } from '@/lib/server/journalSharing';
 
 // Deletes the friendship/request identified by the dynamic route segment.
 export async function DELETE(_request: NextRequest, context: RouteContext<'/api/friends/[friendshipId]'>) {
@@ -32,6 +33,9 @@ export async function DELETE(_request: NextRequest, context: RouteContext<'/api/
     if (!isParticipant) {
       return jsonError('You cannot change this friendship.', 403);
     }
+
+    // Shares go first, so a failure never leaves access behind without a friendship.
+    await revokeSharesBetween(routeContext.supabaseAdmin, friendship.requester_id, friendship.addressee_id);
 
     const { error } = await routeContext.supabaseAdmin.from('friendships').delete().eq('id', friendshipId);
 

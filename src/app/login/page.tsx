@@ -100,6 +100,9 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
+          <Link href="/forgot-password" className="inline-block text-sm font-semibold text-gold-deep underline">
+            Forgot your password?
+          </Link>
 
           {error && <p className="text-sm text-red-600">{error}</p>}
 

@@ -5,13 +5,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   findExistingFriendship,
   getFriendRouteContext,
+  isValidEmailLookup,
   isRouteError,
   jsonError,
   loadProfileByEmail,
   loadProfilesForFriendship,
   mapFriendship,
+  normalizeEmailForLookup,
 } from '@/lib/server/friendships';
+import { checkApiRateLimit } from '@/lib/server/apiSafety';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
+import { revokeSharesBetween } from '@/lib/server/journalSharing';
 import type { FriendRequestAction } from '@/types/friends';
 
 type RequestBody = {
@@ -19,6 +23,15 @@ type RequestBody = {
   friendshipId?: string;
   action?: FriendRequestAction;
 };
+
+const genericFriendRequestResponse = () =>
+  NextResponse.json(
+    {
+      success: true,
+      message: 'If this traveler exists, a friend request will be sent.',
+    },
+    { status: 202 }
+  );
 
 // Sends a friend request by target email, or auto-accepts an incoming pending
 // request from that same traveler.
@@ -34,18 +47,27 @@ export async function POST(request: NextRequest) {
     return demoWriteError;
   }
 
+  const rateLimitError = checkApiRateLimit('friend-request', context.user.id);
+  if (rateLimitError) {
+    return rateLimitError;
+  }
+
   try {
     const body = (await request.json()) as RequestBody;
-    const email = body.email?.trim().toLowerCase();
+    const email = normalizeEmailForLookup(typeof body.email === 'string' ? body.email : '');
 
     if (!email) {
       return jsonError('Enter an email address to send a friend request.');
     }
 
+    if (!isValidEmailLookup(email)) {
+      return jsonError('Enter a valid email address.');
+    }
+
     const profile = await loadProfileByEmail(context.supabaseAdmin, email);
 
     if (!profile) {
-      return jsonError('No traveler profile was found for that email.', 404);
+      return genericFriendRequestResponse();
     }
 
     if (profile.id === context.user.id) {
@@ -146,6 +168,10 @@ export async function PATCH(request: NextRequest) {
 
     if (!data) {
       return jsonError('That friend request is no longer available.', 404);
+    }
+
+    if (body.action !== 'accept') {
+      await revokeSharesBetween(context.supabaseAdmin, data.requester_id, data.addressee_id);
     }
 
     const profiles = await loadProfilesForFriendship(context.supabaseAdmin, data, context.user.id);

@@ -112,6 +112,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabaseAdmin
       .from('demo_journal_entries')
       .select('entry_payload')
+      .eq('public_demo', true)
       .order('updated_at', { ascending: false });
 
     if (error) {
@@ -142,6 +143,7 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabaseAdmin
     .from('demo_shared_journal_entries')
     .select('entry_payload,comments_payload')
+    .eq('public_demo', true)
     .order('updated_at', { ascending: false });
 
   if (error) {
@@ -208,6 +210,7 @@ export async function POST(request: NextRequest) {
           published_by: context.user.id,
           title: entry.title,
           entry_payload: demoEntry,
+          public_demo: true,
           updated_at: now,
         },
         { onConflict: 'id' }
@@ -249,6 +252,7 @@ export async function POST(request: NextRequest) {
         title: entry.title,
         entry_payload: demoEntry,
         comments_payload: demoComments,
+        public_demo: true,
         updated_at: now,
       },
       { onConflict: 'id' }

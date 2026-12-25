@@ -46,6 +46,11 @@ export async function POST(request: NextRequest) {
     return context;
   }
 
+  const demoWriteError = rejectSeededDemoCloudWrite(context.user);
+  if (demoWriteError) {
+    return demoWriteError;
+  }
+
   try {
     const body = (await request.json()) as CommentRequestBody;
 
