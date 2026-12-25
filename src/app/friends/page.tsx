@@ -1528,7 +1528,7 @@ function CountryPassportStamp({ country, featured = false }: { country: FriendCo
     >
       <Image
         className="h-full w-full object-cover"
-        src="/stamps/countries/placeholder.png"
+        src="/stamps/countries/placeholder.webp"
         alt=""
         aria-hidden="true"
         width={1024}

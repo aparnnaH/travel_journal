@@ -32,10 +32,10 @@ Create a premium collectible passport stamp centerpiece illustration for [Countr
 Recommended file name:
 
 ```text
-public/stamps/countries/[stamp-id].png
+artwork/stamps/[stamp-id].png
 ```
 
-PNG is the default export format. SVG is also supported for legacy assets. For placeholder countries, generate the file first, then point that country stamp metadata at the new asset instead of `placeholder.png`.
+PNG is the default export format. SVG is also supported for legacy assets. For placeholder countries, generate the file first, then point that country stamp metadata at the new asset instead of `placeholder.webp`.
 
 ## Country Prompt Matrix
 
