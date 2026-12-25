@@ -123,6 +123,14 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       };
     }
 
+    // Opening /demo directly can start the demo while the checks below are still
+    // running. The demo then wins: drop the real session cookie, keep the demo user.
+    const yieldToDemo = async () => {
+      if (!isDemoMode()) return false;
+      await syncAuthCookie(null);
+      return true;
+    };
+
     // Initial hydration reads any existing Supabase browser session and mirrors
     // it into the app cookie so API routes can authenticate immediately.
     const initialize = async () => {
@@ -137,13 +145,18 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
         const { data } = await supabase.auth.getUser();
         const user = data?.user;
-        if (user) {
-          setUser(await buildAuthUser(user));
+        const authUser = user ? await buildAuthUser(user) : null;
+        if (await yieldToDemo()) return;
+
+        if (authUser) {
+          setUser(authUser);
         } else {
           await syncAuthCookie(null);
-          logout();
+          if (!isDemoMode()) logout();
         }
       } catch (error) {
+        if (await yieldToDemo()) return;
+
         if (!isMissingRefreshTokenError(error)) {
           console.warn('Unable to initialize authentication.', error);
         }
@@ -157,7 +170,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
         }
 
         await syncAuthCookie(null);
-        logout();
+        if (!isDemoMode()) logout();
       } finally {
         setLoading(false);
       }
@@ -171,12 +184,16 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       // and HTTP-only cookie must be updated together to avoid split-brain auth.
       const { data: authListener } = supabase.auth.onAuthStateChange(
         async (event, session) => {
+          // A real session must not replace the demo user.
+          if (isDemoMode() && event !== 'SIGNED_OUT') return;
+
           const user = session?.user;
           await syncAuthCookie(session?.access_token ?? null, session?.expires_at ?? null);
 
           if (event === 'SIGNED_IN' && user) {
             setLoading(true);
-            setUser(await buildAuthUser(user));
+            const authUser = await buildAuthUser(user);
+            if (!isDemoMode()) setUser(authUser);
           }
 
           if (event === 'SIGNED_OUT') {
