@@ -86,7 +86,11 @@ export function normalizeEmailForLookup(email: string) {
 }
 
 export function isValidEmailLookup(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+  // Plain string checks, because a single pattern for this can be made to run slowly.
+  if (email.length > 254 || /\s/.test(email)) return false;
+
+  const [name, domain, ...rest] = email.split('@');
+  return Boolean(name && domain) && rest.length === 0 && domain.slice(1, -1).includes('.');
 }
 
 // Friend routes use the same cookie/bearer-token pattern as other protected
