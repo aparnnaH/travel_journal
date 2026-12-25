@@ -2,7 +2,7 @@
 // The static stamp data, renderer, and passport page all share these shapes.
 export type StampShape = 'square' | 'circle' | 'hexagon' | 'diamond' | 'rounded-square' | 'organic';
 export type StampRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
-export type StampAssetFormat = 'svg' | 'png';
+export type StampAssetFormat = 'svg' | 'png' | 'webp';
 export type StampAssetRole = 'artwork' | 'texture' | 'overlay' | 'mask';
 export type StampBlendMode =
   | 'normal'

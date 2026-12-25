@@ -12,7 +12,7 @@ import type {
 } from '@/types/stamps';
 
 export const STAMP_PUBLIC_ROOT = '/stamps';
-export const SUPPORTED_STAMP_ASSET_FORMATS: StampAssetFormat[] = ['svg', 'png'];
+export const SUPPORTED_STAMP_ASSET_FORMATS: StampAssetFormat[] = ['svg', 'png', 'webp'];
 
 export type StampCssVariables = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -56,7 +56,7 @@ export const createCountryArtworkAsset = (
   stampId: string,
   countryName: string,
   promptHint: string,
-  format: StampAssetFormat = 'png',
+  format: StampAssetFormat = 'webp',
 ): StampAsset =>
   createStampAsset({
     id: `${stampId}-artwork`,
@@ -73,8 +73,8 @@ export const createCountryArtworkAsset = (
 export const createPlaceholderArtworkAsset = (stampId: string, countryName: string): StampAsset =>
   createStampAsset({
     id: `${stampId}-placeholder-artwork`,
-    src: `${STAMP_PUBLIC_ROOT}/countries/placeholder.png`,
-    format: 'png',
+    src: `${STAMP_PUBLIC_ROOT}/countries/placeholder.webp`,
+    format: 'webp',
     role: 'artwork',
     alt: `${countryName} placeholder passport stamp artwork`,
     width: 1024,
