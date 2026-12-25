@@ -3172,7 +3172,7 @@ export default function JournalPage() {
                     />
                     <button
                       type="button"
-                      className="text-xs font-semibold text-ink/55 transition hover:text-red-600"
+                      className="text-xs font-semibold text-ink/55 transition hover:text-red-600 phone:min-h-11 phone:px-1"
                       onClick={() => removeInsertedPhoto(photo.id)}
                     >
                       Remove
@@ -3253,7 +3253,7 @@ export default function JournalPage() {
                 />
                 <button
                   type="button"
-                  className="text-xs font-semibold text-ink/55 transition hover:text-red-600"
+                  className="text-xs font-semibold text-ink/55 transition hover:text-red-600 phone:min-h-11 phone:px-1"
                   onClick={() => removeInsertedPhoto(photo.id)}
                 >
                   Remove
@@ -3262,7 +3262,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     className={[
-                      'ml-3 text-xs font-semibold transition',
+                      'ml-3 text-xs font-semibold transition phone:ml-0 phone:min-h-11 phone:px-1',
                       memoryCoverPhotoId === photo.id ? 'text-gold-deep' : 'text-ink/55 hover:text-gold-deep',
                     ].join(' ')}
                     onClick={() => setMemoryCoverPhotoId((current) => (current === photo.id ? null : photo.id))}

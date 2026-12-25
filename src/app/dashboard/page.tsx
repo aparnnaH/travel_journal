@@ -24,6 +24,7 @@ import PageShell from '@/components/layout/PageShell';
 import AppPageSkeleton from '@/components/loading/PageSkeletons';
 import { Button, Card } from '@/components/ui';
 import { fetchFriends, updateFriendRequest } from '@/lib/friendService';
+import { decodeJournalContentWithCanva } from '@/lib/journalCanvaPayload';
 import { fetchJournalEntries } from '@/lib/journalService';
 import { placeholderCountries } from '@/lib/placeholderData';
 import { track } from '@/lib/analytics';
@@ -548,7 +549,7 @@ export default function DashboardPage() {
           </section>
 
           <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <Card className="bg-white/90">
+            <Card className="bg-white/90 max-lg:min-w-0">
               <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <p className="text-sm font-semibold uppercase tracking-[0.18em] text-gold-deep">Recent journal</p>
@@ -580,7 +581,9 @@ export default function DashboardPage() {
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <h3 className="truncate text-lg font-semibold text-ink">{entry.title}</h3>
-                          <p className="mt-1 line-clamp-2 text-sm leading-6 text-ink/68">{entry.content}</p>
+                          <p className="mt-1 line-clamp-2 text-sm leading-6 text-ink/68 phone:[overflow-wrap:anywhere]">
+                            {decodeJournalContentWithCanva(String(entry.content || '')).content}
+                          </p>
                         </div>
                         <time className="shrink-0 text-sm font-semibold text-ink/55" dateTime={getEntryDate(entry)}>
                           {formatDate(getEntryDate(entry))}

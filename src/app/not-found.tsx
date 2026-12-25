@@ -43,7 +43,7 @@ export default function NotFound() {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-gold px-5 text-base font-semibold text-cream shadow-soft transition hover:bg-gold-deep hover:shadow-md-soft focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-gold px-5 text-base font-semibold text-cream phone:text-ink shadow-soft transition hover:bg-gold-deep hover:shadow-md-soft focus:outline-none focus:ring-2 focus:ring-gold focus:ring-offset-2"
               >
                 <Home className="h-5 w-5" aria-hidden="true" />
                 Go Home

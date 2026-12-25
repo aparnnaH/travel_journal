@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Phones: narrow screens, plus touch screens too short to be a tablet (a phone
+   held sideways). Keep in step with TOUCH_LAYOUT_QUERY in useTouchMap.ts. */
+@custom-variant phone {
+  @media (width < 40rem), ((pointer: coarse) and (height < 500px)) {
+    @slot;
+  }
+}
+
 /* Travel Journal Design System */
 :root {
   /* Primary Colors */
@@ -67,4 +75,11 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+/* iOS zooms the whole page when a focused field has text under 16px. */
+@media (max-width: 1023px) and (pointer: coarse) {
+  :is(input, textarea, select):is(.text-xs, .text-sm) {
+    font-size: 16px;
+  }
 }
