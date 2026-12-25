@@ -32,9 +32,9 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 ## Profile
 
 - **Route:** `/profile`
-- **Components:** `app/profile/page.tsx`
+- **Components:** `app/profile/page.tsx`, `components/profile/DeleteAccountCard.tsx`
 - **State:** `useAuthStore`, `useMapStore` (counts)
-- **Services / API:** `lib/profileService.ts`; `/api/profile`; `updateUserMetadata` in `lib/supabase.ts`
+- **Services / API:** `lib/profileService.ts`; `/api/profile`; `lib/accountService.ts`, `/api/account`, `lib/server/accountDeletion.ts` (deletes from every user table); `updateUserMetadata` in `lib/supabase.ts`
 - **Tables:** `profiles`
 - **Affects:** header avatar, friend lists, share recipients, comment authors, friend lookup by email
 
@@ -171,7 +171,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 
 ## Analytics
 
-- **Route:** `/privacy`
+- **Route:** `/privacy` (the privacy policy; update it when stored data or outside services change)
 - **Components:** `components/analytics/AnalyticsProvider.tsx` (identity; mounted in `app/layout.tsx`), `AnalyticsPreferences.tsx`
 - **Hooks:** `hooks/analytics/`
 - **Logic:** `lib/analytics/` (`events.ts` is the event catalog)

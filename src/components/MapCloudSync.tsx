@@ -15,7 +15,7 @@ import {
 } from '@/store/mapStore';
 import type { ScratchMapState } from '@/types';
 
-const localOwnerKey = 'travel-journal-map-owner';
+export const LOCAL_MAP_OWNER_KEY = 'travel-journal-map-owner';
 const syncDebounceMs = 900;
 
 // A blank local store should not overwrite a useful remote map.
@@ -38,13 +38,13 @@ function getTime(value?: string) {
 // local map from being uploaded into another user's account on shared devices.
 function getLocalOwner() {
   if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(localOwnerKey);
+  return window.localStorage.getItem(LOCAL_MAP_OWNER_KEY);
 }
 
 // Records the signed-in user that the current local map belongs to.
 function setLocalOwner(userId: string) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(localOwnerKey, userId);
+  window.localStorage.setItem(LOCAL_MAP_OWNER_KEY, userId);
 }
 
 // Zustand persistence hydrates asynchronously. Cloud reconciliation waits for

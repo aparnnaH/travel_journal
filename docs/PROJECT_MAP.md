@@ -88,9 +88,9 @@ There is no middleware/proxy file. Page protection is a client-side redirect to 
 | `/journal` | yes | workspace (5,350 lines) | `editEntryId` |
 | `/journal/entries` | yes | archive, shared entries, comments | `entryId`, `sharedEntryId` |
 | `/friends` | yes | "Travel Circle", all in the page file | `friendId` |
-| `/profile` | yes | `app/profile/page.tsx` | |
+| `/profile` | yes | `app/profile/page.tsx`; account deletion in `DeleteAccountCard` | |
 | `/companion`, `/ai-companion` | yes | both render `TravelCompanionPage` | |
-| `/privacy` | public | analytics explanation and on/off control | |
+| `/privacy` | public | privacy policy and analytics on/off control | |
 | `/home-desk-scene-2` | dev only | experimental scene; 404 outside development | |
 
 ## 4. Component dependencies
@@ -127,6 +127,7 @@ Responses use `{ success, data?, error? }`. Guards: **A** = `getAuthenticatedRou
 | --- | --- | --- | --- |
 | `/api/auth/session` | POST, DELETE | verifies token | Sets/clears `sb-access-token`, max 1 hour |
 | `/api/profile` | GET, POST | A, D on POST | Upsert; id and email come from the session |
+| `/api/account` | DELETE | A, D | Permanently deletes the account; body `{ confirmation: 'DELETE' }`. `deleteAccount` lists every table, so add new user tables there |
 | `/api/journal` | GET, POST, PATCH, DELETE | A, D on writes | GET: `entryId`, `summary`, `limit` (max 50), `offset`, `search`, `searchScope`, `favoriteOnly`. PATCH covers rename, favorite and full edit |
 | `/api/journal/share` | GET, POST | F, D | POST replaces all recipients; accepted friends only; always writes `comment` permission |
 | `/api/journal/shared` | GET | F | One entry with `entryId`, else a list |

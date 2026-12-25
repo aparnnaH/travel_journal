@@ -30,6 +30,7 @@ Grep for the function and read a range in these files; never read them whole: `s
 - New browser-side hosts go in the Content Security Policy in `next.config.ts`.
 - Schema changes are hand-run SQL files in `supabase/`, with RLS enabled.
 - Analytics goes through `track()` from `@/lib/analytics`, after the action succeeds. Declare events in `events.ts`; never send personal or travel data. See [docs/ANALYTICS.md](docs/ANALYTICS.md).
+- New user data or outside services also go in `deleteAccount` (`lib/server/accountDeletion.ts`) and the policy at `src/app/privacy/page.tsx`.
 - Use local state by default, and Zustand only for state shared across routes.
 
 ## Commands
@@ -42,6 +43,6 @@ npm test
 npm run build
 ```
 
-Tests cover analytics, shared-entry access and the friend email check only. Lint and type-check changed code, run a build for route or API changes, and check UI changes in the browser.
+Tests cover analytics, shared-entry access, account deletion and the friend email check only. Lint and type-check changed code, run a build for route or API changes, and check UI changes in the browser.
 
 When routes, tables, stores or feature ownership change, update the two docs above in the same change.
