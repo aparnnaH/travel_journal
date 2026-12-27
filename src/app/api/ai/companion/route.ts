@@ -3,7 +3,7 @@
 // grounded prompt and returns a concise assistant reply.
 import { NextRequest, NextResponse } from 'next/server';
 import type { CompanionArchiveSnapshot, CompanionChatRole } from '@/lib/ai/types';
-import { checkApiRateLimit, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
+import { checkApiRateLimit, clampMultilineText, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
 
 type OpenAIResponseContentItem = {
@@ -252,7 +252,7 @@ export async function POST(request: NextRequest) {
             ...payload.activeJournalDraft,
             countryName: clampText(payload.activeJournalDraft.countryName, 120),
             places: payload.activeJournalDraft.places?.map((place) => clampText(place, 120)).filter(Boolean).slice(0, 12),
-            draft: clampText(payload.activeJournalDraft.draft, 5000),
+            draft: clampMultilineText(payload.activeJournalDraft.draft, 5000),
           }
         : payload.activeJournalDraft,
       history: payload.history,

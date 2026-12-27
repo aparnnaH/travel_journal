@@ -2,7 +2,7 @@
 // It improves generated writing while preserving required places/details and
 // gracefully falls back when OpenAI is unavailable.
 import { NextRequest, NextResponse } from 'next/server';
-import { checkApiRateLimit, clampStringList, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
+import { checkApiRateLimit, clampMultilineText, clampStringList, clampText, isApiError, readJsonBody } from '@/lib/server/apiSafety';
 import { getAuthenticatedRouteContext, isRouteError } from '@/lib/server/auth';
 
 type OpenAIResponseContentItem = {
@@ -69,16 +69,17 @@ const STOP_WORDS = new Set([
   'because',
 ]);
 
-// Minimal deterministic cleanup used when the model is unavailable.
+// Minimal deterministic cleanup used when the model is unavailable. It keeps line
+// breaks, because the draft's heading and paragraphs depend on them.
 const basicPolishFallback = (draft: string) =>
   draft
     .replace(/\bdears\b/gi, 'deer')
     .replace(/\bamasing\b/gi, 'amazing')
     .replace(/\bdidnt\b/gi, "didn't")
     .replace(/\bi\b/g, 'I')
-    .replace(/\s{2,}/g, ' ')
-    .replace(/\s+\./g, '.')
-    .replace(/\s+,/g, ',')
+    .replace(/[^\S\n]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[^\S\n]+([.,])/g, '$1')
     .trim();
 
 // Separates an optional markdown heading from the draft body.
@@ -355,7 +356,7 @@ export async function POST(request: NextRequest) {
     return payload;
   }
 
-  const draft = clampText(payload.draft, 12000);
+  const draft = clampMultilineText(payload.draft, 12000);
   const lastUserInput = clampText(payload.lastUserInput, 3000);
   const requiredMentions = clampStringList(payload.requiredMentions, 8, 220);
 

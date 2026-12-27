@@ -2,6 +2,15 @@
 
 A Next.js travel archive for mapping visited countries, building Canva-backed scrapbook journals, collecting passport stamps, sharing entries with friends, and auditing map progress against passport coverage.
 
+**Documentation**
+
+| Read | For |
+| --- | --- |
+| [docs/PROJECT_MAP.md](docs/PROJECT_MAP.md) | Architecture, API, database, flows, and [known issues](docs/PROJECT_MAP.md#12-known-issues-and-improvements) |
+| [docs/FEATURE_INDEX.md](docs/FEATURE_INDEX.md) | Files, tables and side effects for each feature |
+| [docs/ANALYTICS.md](docs/ANALYTICS.md) | PostHog setup, events and privacy |
+| [DEVELOPMENT.md](DEVELOPMENT.md), [LEARNING_ROADMAP.md](LEARNING_ROADMAP.md) | Background, and an order for learning the code |
+
 ## Current App Surface
 
 ### Main pages
@@ -10,14 +19,17 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 - `/login` and `/signup` - Supabase-backed authentication
 - `/forgot-password` and `/reset-password` - Password reset by email
 - `/dashboard` - signed-in command center with atlas reveal progress, map, journal, passport, recent activity, profile, and Travel Circle shortcuts
-- `/profile` - editable profile details, avatar display, profile completeness, and account shortcuts and account deletion
+- `/profile` - editable profile details, avatar display, profile completeness, account shortcuts, and account deletion
 - `/privacy` - privacy policy and analytics control
 - `/map` - scratch-map experience with visited countries, country explorer, city pins, and atlas controls
 - `/journal` - Canva journal studio, journal entries, scrapbook canvas, trip import, standalone HTML export, entry sharing, shared entries, and comments
 - `/passport` - passport stamp collection with Collection Ledger progress, locked/unlocked stamp states, and map-to-stamp reveal links
 - `/compare` - user-facing **Travel Audit** page that compares map visits with passport stamp coverage and can pass a selected friend into Travel Circle
-- `/friends` - **Travel Circle** friend requests, accepted friends, blocked users, friend discovery by email, private sharing, comments, and friend-specific compare context
+- `/friends` - **Travel Circle** friend requests, accepted friends, friend discovery by email, private sharing, comments, and friend-specific compare context
 - `/companion` and `/ai-companion` - AI travel-memory assistant and journal draft workflow
+- `/journal/entries` - saved and shared entries, with search, favorites, sharing, and comments
+- `/demo` - opens the app with sample data and no account
+- `/privacy` - what analytics collects, with an off switch
 
 ### Recent product additions
 
@@ -42,13 +54,14 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 - Country Explorer modal with city data and OpenStreetMap tile previews.
 - Country Explorer scrapbook highlights now pull from the user's saved journal entries for the selected country, preferring entries tagged `favorite`, `favourite`, `highlight`, or `highlights` and showing at most three cards.
 - City pins are stored with the map state.
-- Map state persists locally with Zustand persistence.
+- Map state is saved in the browser and synced to Supabase for signed-in users.
+- Touch-friendly zoom and scrolling on phones.
 
 ### Journal and Scrapbook
 
 - Journal entry creation and listing.
 - Canva Connect workspace for creating new journal pages, browsing Canva designs, exporting/importing pages, saving page previews, and reopening saved Canva-backed entries.
-- Scrapbook canvas with draggable memories, rotatable photos, decorations, and page themes.
+- Scrapbook canvas with draggable memories, rotatable photos, decorations, and page themes. The board is saved only in the current browser.
 - Trip import components for parsing itinerary-like content into draft journal material.
 - Standalone HTML export for owned and shared entries, preserving saved Canva pages, memory photos, story text, tags, Canva design links, and Instagram preview/embed fallbacks.
 - Shared journal section for entries shared with the current user.
@@ -78,9 +91,9 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 
 ### Friends / Travel Circle
 
-- Friend request flow with pending, accepted, and blocked states.
+- Friend request flow with pending and accepted states. The API and database also support blocking, but there is no button for it yet.
 - Journal sharing to accepted friends.
-- View/comment access for shared entries.
+- Friends can read and comment on entries shared with them.
 - Friend-specific context from Travel Audit can open the matching accepted friend in Travel Circle.
 - Supabase RLS policies for friendships, journal shares, and comments.
 
@@ -99,8 +112,9 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 - **Tailwind CSS 4**
 - **Supabase** for auth, database access, and server-side admin operations
 - **Zustand** for client state and persisted map state
-- **TanStack React Query** for server state patterns
-- **Framer Motion**, `react-pageflip`, `react-simple-maps`, `react-moveable`, `react-konva`, and `lucide-react`
+- **PostHog** for optional analytics
+- **Vitest** for unit tests
+- **Framer Motion**, `react-pageflip`, `react-simple-maps`, `react-moveable`, `@dnd-kit`, and `lucide-react`
 
 ## Project Structure
 
@@ -126,15 +140,18 @@ src/
 │   ├── passport/             # Passport page UI
 │   ├── stamps/               # Stamp renderers and locked states
 │   └── ui/                   # Button, Card, Input, Badge
+├── features/                 # Landing page sections
 ├── data/
 │   └── stamps/               # Country stamp and atlas data
 ├── hooks/
 ├── lib/
 │   ├── ai/                   # Companion context, storage, polishing
+│   ├── analytics/            # PostHog events, consent, filtering
 │   ├── canvas/               # Scrapbook data model
 │   ├── server/               # Server helpers for Canva, friends, and sharing
 │   ├── stamps/               # Stamp matching and map comparison
 │   └── trip-parser/          # Trip import parsing
+├── services/                 # Local AI replies, trip import, Canva conversion
 ├── store/                    # Zustand auth/map stores
 ├── types/                    # Shared TypeScript types
 └── utils/                    # Shared utilities
@@ -146,7 +163,9 @@ supabase/
 ├── canva_connections.sql     # Encrypted Canva OAuth token storage
 ├── canva_folders.sql         # Per-user Canva folder metadata
 ├── canva_journal_entries.sql # Canva metadata columns for journal entries
-└── journal_trip_dates.sql    # Optional trip date columns for journal entries
+├── journal_trip_dates.sql    # Trip date columns for journal entries
+├── demo_journal_entries.sql  # Optional: entries published to the demo
+└── demo_shared_journal_entries.sql # Optional: shared entries published to the demo
 ```
 
 ## Getting Started
@@ -165,11 +184,7 @@ npm install
 
 ### Environment
 
-Copy the example file and fill in the values:
-
-```bash
-cp .env.local.example .env.local
-```
+Create `.env.local` in the project root and add the values below. The full list is in the [environment variable reference](#environment-variable-reference).
 
 Keep real values in `.env.local` or your deployment provider. Do not commit
 actual API keys, service-role keys, OAuth secrets, redirect secrets, or token
@@ -183,12 +198,13 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<your-supabase-anon-key>
 SUPABASE_SERVICE_ROLE_KEY=<your-server-only-service-role-key>
 ```
 
-Optional for AI companion replies and journal polishing:
+Optional for AI companion replies, journal polishing, and Memory Keeper. Without a key, the app uses built-in templates:
 
 ```env
 OPENAI_API_KEY=<your-openai-api-key>
 OPENAI_COMPANION_MODEL=gpt-5.2
 OPENAI_POLISH_MODEL=gpt-5.2
+OPENAI_MEMORY_KEEPER_MODEL=gpt-5.2
 ```
 
 Optional for Canva journal design import/export:
@@ -220,56 +236,35 @@ Instagram OAuth variables are not needed for the active embed flow. The paused `
 - Temporary demo journal entries can be created, edited, deleted, and shown in the journal/archive UI during the session. They stay in that browser session only and do not write to Supabase/cloud.
 - Canva connections in demo mode are scoped to that browser session only and are not stored in Supabase/cloud. This keeps visitor OAuth tokens out of the project database and prevents someone else's Canva account from being attached to the shared portfolio demo.
 - Signing out of the demo clears browser demo storage, resets the local map state, and removes demo/Canva cookies. The `Reset demo` banner button also restores the polished seed state.
-- Demo-mode API requests are blocked before Supabase authentication, so journal edits, map changes, profile edits, friend actions, Canva, Instagram, and comments do not write to cloud services.
+- Demo-mode API requests are blocked before Supabase authentication, so journal edits, map changes, profile edits, friend actions, and comments do not reach Supabase. Canva still works, through the browser-only connection above.
+- Accounts listed in `DEMO_PUBLISHER_EMAILS` can publish their own entries to the demo. Published entries, and comments on shared ones, are public. Deleting the original does not remove the demo copy.
 - Set `NEXT_PUBLIC_SHOW_DEMO=false` in deployments where the homepage should not show the demo CTA.
 
 ### Supabase setup
 
-The app expects Supabase auth plus base `profiles` and `journal_entries` tables used by the existing services.
-After those base tables exist, run:
+The repo does not include SQL for the two base tables, so create them first:
 
-```bash
-supabase/base_tables_rls.sql
-```
+| Table | Columns the app uses |
+| --- | --- |
+| `profiles` | `id` (uuid, primary key, same as the auth user), `email`, `display_name`, `avatar_url`, `created_at` |
+| `journal_entries` | `id` (uuid, primary key, generated), `user_id` (uuid), `country_id`, `title`, `content`, `mood`, `tags` (text array), `created_at`, `updated_at` |
 
-That file enables row-level security for base profile and journal-entry rows so the public anon key cannot read or mutate those tables outside the app's server routes.
+Then run these files from `supabase/` in the Supabase SQL editor, in this order:
 
-For cloud-synced map state, run:
+| File | Adds | Needed for |
+| --- | --- | --- |
+| `base_tables_rls.sql` | Row-level security on the base tables | Everyone |
+| `journal_trip_dates.sql` | Trip start and end dates | Everyone |
+| `map_states.sql` | Cloud copy of the map | Everyone |
+| `friends.sql` | Friendships, shares, comments, their policies, and a trigger that removes shares when a friendship ends | Travel Circle and sharing |
+| `canva_connections.sql` | Encrypted Canva tokens | Canva |
+| `canva_folders.sql` | The Travel Journal folder in Canva | Canva |
+| `canva_journal_entries.sql` | Canva pages and design details on entries | Everyone, because entry lists read these columns |
+| `demo_journal_entries.sql`, `demo_shared_journal_entries.sql` | Entries published to the demo | Demo publishing |
 
-```bash
-supabase/map_states.sql
-```
-
-For the friend and sharing feature, run:
-
-```bash
-supabase/friends.sql
-```
-
-That SQL adds:
-
-- `friendships`
-- `journal_shares`
-- `journal_share_comments`
-- indexes for friend/share/comment lookups
-- row-level security policies for user-owned access
-- a trigger that removes shares when a friendship ends
-
-It also deletes existing shares between people who are no longer friends.
-
-Run it after the base `profiles` and `journal_entries` tables exist, because the script references both.
+`base_tables_rls.sql` and `friends.sql` are safe to run again, and existing projects must rerun both to protect profile emails and blocks. `base_tables_rls.sql` resets any profile email that does not match its account. `friends.sql` deletes existing shares between people who are no longer friends.
 
 For password reset emails, open **Authentication > URL Configuration** in Supabase. Set the site URL, and add `<your-app-url>/reset-password` (and `http://localhost:3000/reset-password` for local use) to the redirect URLs. Supabase's built-in email is only meant for testing, so set up custom SMTP before opening signups.
-
-For Canva import/export support, run:
-
-```bash
-supabase/canva_connections.sql
-supabase/canva_folders.sql
-supabase/canva_journal_entries.sql
-```
-
-Those SQL files add encrypted Canva token storage, remember the Travel Journal Canva folder, and add Canva metadata/page fields to journal entries.
 
 ### Development
 
@@ -288,16 +283,37 @@ npm run build
 npm run start
 ```
 
+### Weekly upkeep
+
+[weekly-upkeep.yml](.github/workflows/weekly-upkeep.yml) runs on GitHub Actions, so it needs no computer or AI tool:
+
+- **Mondays:** checks that every Instagram post in the demo still exists, both in the code and in published entries.
+- **Mondays and Thursdays:** signs in as a side account, opens the pages, marks and unmarks a country, and creates and deletes a journal entry. This stops a free Supabase project from pausing after a quiet week.
+
+GitHub emails you when a run fails; the run page says what broke. To set it up once:
+
+1. In Supabase, open **Authentication > Users > Add user**. Use a new email and password, and tick **Auto Confirm User**. Do not reuse your own account or the demo traveler.
+2. In GitHub, open **Settings > Secrets and variables > Actions** and add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `KEEPALIVE_EMAIL` and `KEEPALIVE_PASSWORD`. The service-role key is not needed.
+3. Once the workflow is on `main`, open **Actions > Weekly upkeep > Run workflow** to test it.
+
+GitHub turns off schedules in public repos after 60 days without commits. The workflow re-enables itself on each run to avoid that. If GitHub still emails you about it, press **Enable workflow** on the same page.
+
 ## Scripts
 
 ```bash
 npm run dev      # Start the Next.js dev server
 npm run lint     # Run ESLint
 npm test         # Run the unit tests
+npm run stamps   # Rebuild the served stamp images from artwork/stamps
 npm run build    # Create a production build
 npm run start    # Start the production server
 npm run analytics:dashboards  # Create the PostHog dashboards
+npm run seed:demo-traveler    # Fill a real Supabase account with sample data
+node scripts/check-demo-instagram.mjs  # Check the demo's Instagram posts
+npx tsc --noEmit              # Check types
 ```
+
+The tests cover analytics, shared-entry access, and the friend email check. Check other changes in the browser.
 
 ## Environment Variable Reference
 
@@ -311,6 +327,7 @@ SUPABASE_SERVICE_ROLE_KEY=<your-server-only-service-role-key>
 OPENAI_API_KEY=<your-openai-api-key>
 OPENAI_COMPANION_MODEL=gpt-5.2
 OPENAI_POLISH_MODEL=gpt-5.2
+OPENAI_MEMORY_KEEPER_MODEL=gpt-5.2
 
 # Optional Canva journal design import/export
 CANVA_CLIENT_ID=<your-canva-client-id>
@@ -324,7 +341,10 @@ NEXT_PUBLIC_INSTAGRAM_APP_ID=<your-instagram-app-id>
 INSTAGRAM_APP_SECRET=<your-instagram-app-secret>
 NEXT_PUBLIC_INSTAGRAM_REDIRECT_URI=<your-app-url>/api/instagram/oauth/callback
 INSTAGRAM_SCOPES=instagram_business_basic
-NEXT_PUBLIC_APP_URL=<your-public-app-url>
+
+# Optional demo settings
+NEXT_PUBLIC_SHOW_DEMO=true
+DEMO_PUBLISHER_EMAILS=<comma-separated-emails-allowed-to-publish-demo-entries>
 
 # Optional PostHog analytics (see docs/ANALYTICS.md)
 NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN=<your-posthog-project-token>
@@ -340,17 +360,39 @@ values such as `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`,
 
 ## API Routes
 
-- `/api/profile` - profile read/update flow
-- `/api/account` - permanent account deletion
-- `/api/journal` - journal persistence
-- `/api/journal/share` - replace/load journal share recipients
-- `/api/journal/shared` - shared journal entries accessible to the current user
-- `/api/journal/comments` - comments on accessible journal entries
-- `/api/friends` - friendship summary
-- `/api/friends/request` - create friend requests
-- `/api/friends/[friendshipId]` - accept, block, or remove friendships
-- `/api/ai/companion` - optional AI endpoint for archive-grounded companion replies
-- `/api/ai/polish` - optional AI polish endpoint for companion drafts
+All routes need a signed-in user unless noted. Guards and details: [PROJECT_MAP.md](docs/PROJECT_MAP.md#5-api-reference).
+
+| Route | Purpose |
+| --- | --- |
+| `/api/auth/session` | Set or clear the session cookie |
+| `/api/profile` | Read and update the profile |
+| `/api/account` | Permanently delete the account (DELETE) |
+| `/api/journal` | List, search, create, edit, favorite, and delete entries |
+| `/api/journal/share` | Read or replace who an entry is shared with |
+| `/api/journal/shared` | Entries shared with you |
+| `/api/journal/comments` | Read and add comments |
+| `/api/friends` | Friends and requests |
+| `/api/friends/countries` | Friends' visited countries |
+| `/api/friends/request` | Send a request (POST); accept or block (PATCH) |
+| `/api/friends/[friendshipId]` | Remove a friend or request |
+| `/api/ai/companion`, `/api/ai/polish`, `/api/ai/memory-keeper` | Optional AI replies, draft polishing, and writing help |
+| `/api/canva/oauth/start`, `/api/canva/oauth/callback` | Connect Canva |
+| `/api/canva/designs` | List and create designs |
+| `/api/canva/exports`, `/api/canva/exports/[exportId]` | Export design pages |
+| `/api/canva/return` | Return from the Canva editor (public) |
+| `/api/demo/publish` | Read demo entries (public) or publish one (listed accounts) |
+| `/api/demo/session` | Clear demo cookies (public) |
+| `/api/instagram/*` | Retired |
+
+## Known Issues
+
+The [full list](docs/PROJECT_MAP.md#12-known-issues-and-improvements) has 30 items with causes and fixes. Fix these first:
+
+1. Publishing a shared entry to the demo also publishes friends' comments, names and user IDs.
+2. Published demo copies stay public after the original entry is deleted.
+3. Friend requests reveal whether an email address has an account.
+4. Friend comparison misses shared countries that are stored with different IDs.
+5. Returning from Canva always fails, without showing an error.
 
 ## Notes for Future Work
 
@@ -366,7 +408,6 @@ values such as `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`,
 - [Supabase Documentation](https://supabase.com/docs)
 - [Framer Motion Documentation](https://www.framer.com/motion)
 - [Zustand Documentation](https://github.com/pmndrs/zustand)
-- [TanStack Query Documentation](https://tanstack.com/query/latest)
 
 ---
 

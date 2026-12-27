@@ -27,10 +27,14 @@ alter table public.friendships enable row level security;
 -- Friendship RLS lets either participant see or end their relationship. Accepting
 -- and blocking go through the app's API (service role), so there is no update
 -- policy: with one, a requester could accept their own request.
+-- A blocked friendship is visible to, and removable by, only the person who blocked it.
 drop policy if exists "Users can view their friendships" on public.friendships;
 create policy "Users can view their friendships"
   on public.friendships for select
-  using (auth.uid() = requester_id or auth.uid() = addressee_id);
+  using (
+    (auth.uid() = requester_id or auth.uid() = addressee_id)
+    and (status <> 'blocked' or blocked_by = auth.uid())
+  );
 
 drop policy if exists "Users can request friendships" on public.friendships;
 create policy "Users can request friendships"
@@ -42,7 +46,10 @@ drop policy if exists "Users can update their friendships" on public.friendships
 drop policy if exists "Users can delete their friendships" on public.friendships;
 create policy "Users can delete their friendships"
   on public.friendships for delete
-  using (auth.uid() = requester_id or auth.uid() = addressee_id);
+  using (
+    (auth.uid() = requester_id or auth.uid() = addressee_id)
+    and (status <> 'blocked' or blocked_by = auth.uid())
+  );
 
 -- One share row grants one recipient access to one journal entry.
 create table if not exists public.journal_shares (

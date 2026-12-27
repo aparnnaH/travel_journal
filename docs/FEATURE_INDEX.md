@@ -1,6 +1,6 @@
 # Feature Index
 
-Read only the section for the feature you are changing. Architecture, API guards, tables and gotchas: [PROJECT_MAP.md](PROJECT_MAP.md).
+Read only the section for the feature you are changing. Architecture, API guards, tables and traps: [PROJECT_MAP.md](PROJECT_MAP.md). Known bugs are numbered in its [section 12](PROJECT_MAP.md#12-known-issues-and-improvements); **Issues** lines below point there.
 
 Paths are relative to `src/` unless they start with `supabase/`.
 
@@ -22,12 +22,13 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 ## Authentication and sessions
 
 - **Routes:** `/login`, `/signup`, `/forgot-password`, `/reset-password`
-- **Components:** `components/AuthProvider.tsx`, `components/layout/AppHeader.tsx` (sign-out)
+- **Components:** `components/AuthProvider.tsx` (event handling in `lib/authEvents.ts`, redirect paths in `lib/safeRedirect.ts`), `components/layout/AppHeader.tsx` (sign-out)
 - **State:** `store/authStore.ts`
 - **Services / API:** `lib/supabase.ts`; `/api/auth/session`; `lib/server/auth.ts`, `lib/supabaseAdmin.ts`
 - **Tables:** Supabase Auth, `profiles`
 - **External:** Supabase Auth
 - **Affects:** everything. `getFriendRouteContext` in `lib/server/friendships.ts` duplicates the token check, so change both.
+- **Issues:** 29
 
 ## Profile
 
@@ -37,6 +38,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Services / API:** `lib/profileService.ts`; `/api/profile`; `lib/accountService.ts`, `/api/account`, `lib/server/accountDeletion.ts` (deletes from every user table); `updateUserMetadata` in `lib/supabase.ts`
 - **Tables:** `profiles`
 - **Affects:** header avatar, friend lists, share recipients, comment authors, friend lookup by email
+- **Issues:** 20, 26
 
 ## Dashboard
 
@@ -46,17 +48,20 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Services / API:** `fetchJournalEntries`, `fetchFriends`, `updateFriendRequest`
 - **Tables:** `journal_entries`, `friendships`, `map_states` (through the store)
 - **Affects:** nothing downstream; it breaks when those services change shape
+- **Issues:** 20
 
 ## Travel map and Country Explorer
 
 - **Route:** `/map`
 - **Components:** `app/map/page.tsx`, `components/maps/world/WorldAtlas.tsx`, `components/maps/city/CityExplorer.tsx`, `components/MapCloudSync.tsx`
 - **State:** `store/mapStore.ts` (persisted)
+- **Hooks:** `hooks/useTouchMap.ts` (touch zoom and drag, shared with the landing map), `hooks/useMediaQuery.ts`
 - **Services / API:** `lib/mapStateService.ts` (direct Supabase, no API route); `fetchJournalEntries` for highlights; `lib/stamps/matching.ts`
 - **Tables:** `map_states`; reads `journal_entries`
 - **External:** jsDelivr world-atlas, OpenStreetMap tiles
 - **Affects:** passport unlocks, the journal country picker (only visited countries can be saved), Travel Audit, friend comparison, companion context, dashboard and profile counts
 - **New map field:** `ScratchMapState` in `types/index.ts`, `createEmptyMapState` and `selectPersistedMapState`, both mappers in `mapStateService.ts`, `supabase/map_states.sql`, `readDemoMapState` in `lib/demoMode.ts`
+- **Issues:** 19
 
 ## Journal entries
 
@@ -68,6 +73,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **External:** Instagram iframes
 - **Affects:** Country Explorer highlights, Travel Audit gaps, companion context, shared entries (mapped separately in `lib/server/journalSharing.ts`), dashboard, demo publishing, HTML export
 - **Favorites** are tags, not a column
+- **Issues:** 18, 20, 23, 24, 25
 
 ## Scrapbook canvas
 
@@ -96,6 +102,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Tables:** `canva_connections`; `canva_*` columns on `journal_entries`
 - **External:** Canva Connect API
 - **Affects:** entry covers and previews, HTML export, scrapbook pages, demo cookies (local hosts use the demo connection path)
+- **Issues:** 12, 13, 17, 23
 
 ## HTML export
 
@@ -112,6 +119,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Services / API:** `fetchJournalEntryShares`, `saveJournalEntryShares`, `fetchSharedJournalEntries`, `fetchJournalComments`, `createJournalComment` in `lib/journalService.ts`; `/api/journal/share`, `/shared`, `/comments`; `lib/server/journalSharing.ts`
 - **Tables:** `journal_shares`, `journal_share_comments`; reads `friendships`, `profiles`, `journal_entries`
 - **Affects:** Travel Circle previews. Permission changes must land in both `journalSharing.ts` and `supabase/friends.sql`.
+- **Issues:** 22, 24, 27
 
 ## Travel Circle
 
@@ -121,6 +129,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Services / API:** `lib/friendService.ts`; `/api/friends`, `/request`, `/countries`, `/[friendshipId]`; `lib/server/friendships.ts`
 - **Tables:** `friendships`, `profiles`; reads `map_states`
 - **Affects:** who can receive and read shares, Travel Audit friend comparison, dashboard requests
+- **Issues:** 9, 11, 16, 22
 
 ## Passport
 
@@ -131,6 +140,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Tables:** none directly
 - **External:** `react-pageflip`; artwork in `public/stamps`
 - **Affects:** map reveal banner, Travel Audit, Travel Circle stamps and regions, companion, trip parser. Matching changes go in both `lib/stamps/matching.ts` and `app/passport/page.tsx`.
+- **Issues:** 15
 
 ## Travel Audit
 
@@ -140,6 +150,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Services / API:** `lib/stamps/passportMapComparison.ts`, `fetchFriendCountrySnapshots`, `fetchJournalEntries`
 - **Tables:** `journal_entries`, `friendships`, friends' `map_states`
 - **Affects:** nothing downstream; links to `/friends?friendId=` and `/passport?stamp=`
+- **Issues:** 11, 15, 16
 
 ## AI companion
 
@@ -150,6 +161,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Tables:** `journal_entries`
 - **External:** OpenAI (optional), jsDelivr for country names
 - **Affects:** creates journal entries. The `### <Country> Journal Draft` heading is a contract: `extractJournalDraftFromReply` needs it to offer saving, so keep it in the server prompt.
+- **Issues:** 14, 20, 28, 36
 
 ## Memory Keeper
 
@@ -159,6 +171,7 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Tables:** none
 - **External:** OpenAI (optional)
 - **Affects:** the journal draft only
+- **Issues:** 28
 
 ## Demo mode
 
@@ -168,6 +181,8 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **Services / API:** branches in the journal, friend and profile services; `/api/demo/publish`, `/api/demo/session`; `lib/server/demoCloudGuard.ts`
 - **Tables:** `demo_journal_entries`, `demo_shared_journal_entries`
 - **Affects:** all signed-in features. Check new ones in demo mode as well.
+- **Upkeep:** `scripts/check-demo-instagram.mjs` checks the demo's Instagram posts weekly. If demo links move to another file, update its `SOURCE_FILES`.
+- **Issues:** 6, 7, 8, 17
 
 ## Analytics
 
@@ -178,3 +193,4 @@ Travel Circle also reads friends' `map_states`, through `/api/friends/countries`
 - **External:** PostHog
 - **Affects:** `track()` is called from auth, map, passport, journal, archive, Travel Circle, dashboard, companion and Memory Keeper. Keep calls after the action succeeds.
 - **Details:** [ANALYTICS.md](ANALYTICS.md)
+- **Issues:** 10

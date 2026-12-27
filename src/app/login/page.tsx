@@ -9,23 +9,16 @@ import { Input, Button } from '@/components/ui';
 import AppHeader from '@/components/layout/AppHeader';
 import { signInWithEmail } from '@/lib/supabase';
 import { track } from '@/lib/analytics';
+import { isSameAccount } from '@/lib/authEvents';
+import { resolveSameOriginPath } from '@/lib/safeRedirect';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter } from 'next/navigation';
 
-// Prevents open redirects by only allowing local absolute paths.
-const getSafeRedirectPath = (value: string | null) => {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) {
-    return '/';
-  }
-
-  return value;
-};
-
-// Reads the redirect target from the URL in the browser.
+// Reads the redirect target from the URL, keeping it inside this app.
 const getRedirectPath = () => {
   if (typeof window === 'undefined') return '/';
 
-  return getSafeRedirectPath(new URLSearchParams(window.location.search).get('from'));
+  return resolveSameOriginPath(new URLSearchParams(window.location.search).get('from'), '/');
 };
 
 // Set after an account is deleted, which ends with a full page load to this page.
@@ -66,13 +59,16 @@ export default function LoginPage() {
 
       const user = data?.user;
       if (user) {
-        setUser({
-          id: user.id,
-          email: user.email || '',
-          displayName: user.user_metadata?.full_name || undefined,
-          avatar: user.user_metadata?.avatar_url || undefined,
-          createdAt: (user.created_at as string) || new Date().toISOString(),
-        });
+        // AuthProvider has usually stored this user already, with their profile details.
+        if (!isSameAccount(useAuthStore.getState().user, user)) {
+          setUser({
+            id: user.id,
+            email: user.email || '',
+            displayName: user.user_metadata?.full_name || undefined,
+            avatar: user.user_metadata?.avatar_url || undefined,
+            createdAt: (user.created_at as string) || new Date().toISOString(),
+          });
+        }
         track('user_logged_in');
       }
 

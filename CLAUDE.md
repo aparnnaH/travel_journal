@@ -43,6 +43,6 @@ npm test
 npm run build
 ```
 
-Tests cover analytics, shared-entry access, account deletion and the friend email check only. Lint and type-check changed code, run a build for route or API changes, and check UI changes in the browser.
+Tests cover analytics, shared-entry access, account deletion, friend requests and blocking, auth events, redirect paths and draft polishing only. Lint and type-check changed code, run a build for route or API changes, and check UI changes in the browser.
 
 When routes, tables, stores or feature ownership change, update the two docs above in the same change.
