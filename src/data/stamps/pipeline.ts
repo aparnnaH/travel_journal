@@ -7,9 +7,9 @@ import type { StampAssetFormat } from '@/types/stamps';
 // country artwork to live under the public `/stamps` root with transparent art.
 export const STAMP_ASSET_PIPELINE = {
   root: '/stamps',
-  countryArtworkPattern: '/stamps/countries/{stampId}.png',
-  placeholderArtwork: '/stamps/countries/placeholder.png',
-  acceptedFormats: ['svg', 'png'] satisfies StampAssetFormat[],
+  countryArtworkPattern: '/stamps/countries/{stampId}.webp',
+  placeholderArtwork: '/stamps/countries/placeholder.webp',
+  acceptedFormats: ['svg', 'png', 'webp'] satisfies StampAssetFormat[],
   transparentCanvas: true,
   recommendedSize: {
     width: 1024,
@@ -26,7 +26,7 @@ export const STAMP_ASSET_PIPELINE = {
 export const STAMP_IMPORT_CHECKLIST = [
   'Export transparent SVG or PNG artwork.',
   'Name the file with the matching stamp id.',
-  'Place country artwork in public/stamps/countries.',
+  'Put PNG originals in artwork/stamps and run npm run stamps. Put SVGs in public/stamps/countries.',
   'Reference the asset in src/data/stamps/countries.ts metadata.',
   'Use overlay layers for paper fiber, ink bleed, cancellation, or worn edges.',
 ];

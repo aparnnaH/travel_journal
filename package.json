@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "stamps": "node scripts/build-stamp-images.mjs",
     "lint": "eslint",
     "test": "vitest run",
     "analytics:dashboards": "node scripts/setup-posthog-dashboards.mjs",

@@ -81,6 +81,7 @@ A signed-in user can always skip the API and call Supabase directly with the ano
 | `src/types` | Shared types (`index.ts` is the core vocabulary) |
 | `supabase` | Hand-run SQL; there is no migration tool |
 | `scripts/seed-demo-traveler.mjs` | Seeds a real demo account (`npm run seed:demo-traveler`) |
+| `scripts/build-stamp-images.mjs`, `artwork/stamps` | Makes the served WebP stamps in `public/stamps/countries` from the full-size originals (`npm run stamps`) |
 | `scripts/setup-posthog-dashboards.mjs` | Creates the PostHog dashboards (`npm run analytics:dashboards`) |
 | `scripts/check-demo-instagram.mjs`, `scripts/supabase-keepalive.mjs` | Scheduled upkeep, run by `.github/workflows/weekly-upkeep.yml`. The keep-alive signs in as a side account and uses `/api/journal`, `/api/profile` and `map_states` |
 
@@ -101,9 +102,9 @@ A signed-in user can always skip the API and call Supabase directly with the ano
 | `/journal` | yes | workspace (5,400 lines) | `editEntryId` |
 | `/journal/entries` | yes | archive, shared entries, comments | `entryId`, `sharedEntryId` |
 | `/friends` | yes | "Travel Circle", all in the page file | `friendId` |
-| `/profile` | yes | `app/profile/page.tsx` | |
+| `/profile` | yes | `app/profile/page.tsx`; account deletion in `DeleteAccountCard` | |
 | `/companion`, `/ai-companion` | yes | both render `TravelCompanionPage` | |
-| `/privacy` | public | analytics explanation and on/off control | |
+| `/privacy` | public | privacy policy and analytics on/off control | |
 | `/home-desk-scene-2` | dev only | experimental scene; 404 outside development | |
 
 ## 4. Component dependencies
@@ -140,6 +141,7 @@ Responses use `{ success, data?, error? }`. Guards: **A** = `getAuthenticatedRou
 | --- | --- | --- | --- |
 | `/api/auth/session` | POST, DELETE | verifies token | Sets/clears `sb-access-token`, max 1 hour |
 | `/api/profile` | GET, POST | A, D on POST | Upsert; id and email come from the session |
+| `/api/account` | DELETE | A, D | Permanently deletes the account; body `{ confirmation: 'DELETE' }`. `deleteAccount` lists every table, so add new user tables there |
 | `/api/journal` | GET, POST, PATCH, DELETE | A, D on writes | GET: `entryId`, `summary`, `limit` (max 50), `offset`, `search`, `searchScope`, `favoriteOnly`. PATCH covers rename, favorite and full edit |
 | `/api/journal/share` | GET, POST | F, D | POST replaces all recipients; accepted friends only; always writes `comment` permission |
 | `/api/journal/shared` | GET | F | One entry with `entryId`, else a list |
@@ -147,7 +149,7 @@ Responses use `{ success, data?, error? }`. Guards: **A** = `getAuthenticatedRou
 | `/api/friends` | GET | F | `loadFriendshipSummary` |
 | `/api/friends/countries` | GET | F | Reads accepted friends' `map_states` |
 | `/api/friends/request` | POST, PATCH | F, D, R on POST | POST sends (or auto-accepts a reverse request); PATCH `accept` or `block` |
-| `/api/friends/[friendshipId]` | DELETE | F, D | Either participant |
+| `/api/friends/[friendshipId]` | DELETE | F, D | Either participant; once blocked, only the person who blocked |
 | `/api/ai/companion` | POST | A, R | Chat reply |
 | `/api/ai/polish` | POST | A, R | Draft polish |
 | `/api/ai/memory-keeper` | POST | A, R | Journal writing helper |
@@ -332,7 +334,7 @@ Audited 2026-12-24. Remove items as they are fixed; the other numbers stay the s
 | 7 | **Published demo copies stay public** after the original is deleted. There is no unpublish action | `api/demo/publish` | Add a DELETE, and remove copies when the entry is deleted | tested |
 | 8 | **The Canva edit link leaks in demo copies.** The field is blanked, but the link remains in the embedded metadata in `content` | `buildDemoEntryPayload` | Publish the decoded text only | tested |
 | 9 | **Friend requests reveal who has an account.** Unknown emails get a generic 202; known ones return the profile | POST `api/friends/request` | Same response for both until accepted | tested |
-| 10 | **Google Tag Manager ignores the privacy switch**, and `/privacy` does not mention it | `app/layout.tsx`, `app/privacy` | Remove it, or load it only when analytics is on | read; container contents not checked |
+| 10 | **Google Tag Manager ignores the privacy switch**. `/privacy` says it loads on every page, but the switch does not stop it | `app/layout.tsx`, `app/privacy` | Remove it, or load it only when analytics is on | read; container contents not checked |
 
 ### Wrong results
 
@@ -353,7 +355,6 @@ Audited 2026-12-24. Remove items as they are fixed; the other numbers stay the s
 | # | Issue | Where | Fix | Evidence |
 | --- | --- | --- | --- | --- |
 | 20 | **Dashboard, Profile and Companion download every full entry**, images included; Profile only needs a count. Because of 2 it happens at least twice: five test entries with one 300 KB photo each cost 1.5 MB per request, and the dashboard made four | `fetchJournalEntries()` with no options | `summary: true`, a limit, and the returned `count` | tested |
-| 21 | **Stamp artwork is 654 MB** for 189 files: 1600×1600 PNGs of about 3.5 MB, shown at up to 143 px. Opening `/passport` loaded 26 MB before scrolling. `unoptimized` turns off resizing | `StampRenderer.tsx`, `public/stamps/countries` | Convert to about 400 px WebP, or remove `unoptimized` | tested |
 | 22 | **Travel Circle makes one request per entry** to find shares, up to 50, each verifying the session again | `fetchSharedJournalContext` in `/friends` | One endpoint for all outgoing shares | tested (20 requests for 5 entries) |
 | 23 | **Editing a Canva entry stores its pages twice**, in `canva_pages` and in `content`. A 200 KB page grew `content` from 288 to 200,325 characters | PATCH `api/journal` | Leave `pages` out of the payload when the columns exist, as POST does | tested |
 | 24 | **Search loads the full content of every entry** | GET `api/journal`, `loadSharedJournalEntries` | Store plain text separately and search in Postgres | read |
@@ -369,12 +370,12 @@ Audited 2026-12-24. Remove items as they are fixed; the other numbers stay the s
 | 29 | **Sign-in forgets where you were going.** Pages redirect to `/login` without `from`, and login defaults to `/` | page guards | Pass `from`; default to `/dashboard` | read |
 | 30 | **The database cannot be rebuilt from the repo.** `profiles` and `journal_entries` have no SQL | `supabase/` | Commit their definitions; consider Supabase migrations | read |
 | 31 | **No error page.** An uncaught render error shows the Next.js default | `src/app` | Add `error.tsx` and `global-error.tsx` | read |
-| 32 | **Few tests and no CI.** 77 tests cover analytics, shared access, friend requests and blocking, sign-in events, redirects and draft polishing; no `.github` workflow | repo | Run lint, types, tests and build on PRs; add a test with each fix, starting with 11 | read |
+| 32 | **Few tests, and none run on pull requests.** Tests cover analytics, shared access, account deletion, friend requests and blocking, sign-in events, redirects and draft polishing; the only workflow is the weekly upkeep | repo | Run lint, types, tests and build on PRs; add a test with each fix, starting with 11 | read |
 | 33 | **Content Security Policy is loose**: `unsafe-eval`, `localhost` and unused Instagram API hosts in production | `next.config.ts` | Make them development-only or remove them | read |
 | 34 | **Unused code and packages**: the files in [section 4](#4-component-dependencies), `@tanstack/react-query`, `topojson-client`, and `konva` with `react-konva` once `ScratchLayer.tsx` goes | `package.json`, `src` | Remove | read |
 | 35 | **The seed script contains a personal email address** (`SHARE_WITH_EMAIL`), in a repo that may be public | `scripts/seed-demo-traveler.mjs` | Read it from an environment variable | read |
 | 36 | **Companion drafts written without OpenAI can ignore the user's details.** Given "Kyoto and Nara, fed the deer", the draft listed entry titles ("Kyoto 1") as places and left out Nara and the deer | `services/ai/travelCompanionService.ts` | Take places from the user's message first, and stop treating entry titles as places | tested |
 
-**Missing features:** delete an account, disconnect Canva, block someone, delete a comment, remove a city pin (`removeCountryCity` has no UI), and back up the scrapbook board, which exists only in one browser.
+**Missing features:** disconnect Canva, block someone, delete a comment, remove a city pin (`removeCountryCity` has no UI), and back up the scrapbook board, which exists only in one browser.
 
 **Docs:** `.env.local.example` is git-ignored, so a fresh clone lacks it. DEVELOPMENT.md says city pins can be removed.

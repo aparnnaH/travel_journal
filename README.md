@@ -19,7 +19,8 @@ A Next.js travel archive for mapping visited countries, building Canva-backed sc
 - `/login` and `/signup` - Supabase-backed authentication
 - `/forgot-password` and `/reset-password` - Password reset by email
 - `/dashboard` - signed-in command center with atlas reveal progress, map, journal, passport, recent activity, profile, and Travel Circle shortcuts
-- `/profile` - editable profile details, avatar display, profile completeness, and account shortcuts
+- `/profile` - editable profile details, avatar display, profile completeness, account shortcuts, and account deletion
+- `/privacy` - privacy policy and analytics control
 - `/map` - scratch-map experience with visited countries, country explorer, city pins, and atlas controls
 - `/journal` - Canva journal studio, journal entries, scrapbook canvas, trip import, standalone HTML export, entry sharing, shared entries, and comments
 - `/passport` - passport stamp collection with Collection Ledger progress, locked/unlocked stamp states, and map-to-stamp reveal links
@@ -303,6 +304,7 @@ GitHub turns off schedules in public repos after 60 days without commits. The wo
 npm run dev      # Start the Next.js dev server
 npm run lint     # Run ESLint
 npm test         # Run the unit tests
+npm run stamps   # Rebuild the served stamp images from artwork/stamps
 npm run build    # Create a production build
 npm run start    # Start the production server
 npm run analytics:dashboards  # Create the PostHog dashboards
@@ -364,6 +366,7 @@ All routes need a signed-in user unless noted. Guards and details: [PROJECT_MAP.
 | --- | --- |
 | `/api/auth/session` | Set or clear the session cookie |
 | `/api/profile` | Read and update the profile |
+| `/api/account` | Permanently delete the account (DELETE) |
 | `/api/journal` | List, search, create, edit, favorite, and delete entries |
 | `/api/journal/share` | Read or replace who an entry is shared with |
 | `/api/journal/shared` | Entries shared with you |
@@ -383,7 +386,7 @@ All routes need a signed-in user unless noted. Guards and details: [PROJECT_MAP.
 
 ## Known Issues
 
-The [full list](docs/PROJECT_MAP.md#12-known-issues-and-improvements) has 31 items with causes and fixes. Fix these first:
+The [full list](docs/PROJECT_MAP.md#12-known-issues-and-improvements) has 30 items with causes and fixes. Fix these first:
 
 1. Publishing a shared entry to the demo also publishes friends' comments, names and user IDs.
 2. Published demo copies stay public after the original entry is deleted.

@@ -23,8 +23,10 @@ import {
 import { useRouter } from 'next/navigation';
 import AppHeader from '@/components/layout/AppHeader';
 import PageShell from '@/components/layout/PageShell';
+import DeleteAccountCard from '@/components/profile/DeleteAccountCard';
 import AppPageSkeleton from '@/components/loading/PageSkeletons';
 import { Button, Card, Input } from '@/components/ui';
+import { isDemoUserId } from '@/lib/demoMode';
 import { fetchJournalEntries } from '@/lib/journalService';
 import { createOrUpdateProfile, fetchProfile } from '@/lib/profileService';
 import { updateUserMetadata } from '@/lib/supabase';
@@ -450,6 +452,8 @@ export default function ProfilePage() {
               </div>
             </Card>
           </section>
+
+          {!isDemoUserId(user.id) && <DeleteAccountCard userId={user.id} />}
         </div>
       </PageShell>
     </div>
