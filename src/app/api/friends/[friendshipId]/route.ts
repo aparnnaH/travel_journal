@@ -2,7 +2,14 @@
 // Used for removing an existing friendship/request after validating that the
 // signed-in user is one of the participants.
 import { NextRequest, NextResponse } from 'next/server';
-import { getFriendRouteContext, getFriendshipById, isRouteError, jsonError } from '@/lib/server/friendships';
+import {
+  getFriendRouteContext,
+  getFriendshipById,
+  isBlockedByOther,
+  isRouteError,
+  jsonError,
+  notBlockedByOtherFilter,
+} from '@/lib/server/friendships';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
 import { revokeSharesBetween } from '@/lib/server/journalSharing';
 
@@ -34,13 +41,27 @@ export async function DELETE(_request: NextRequest, context: RouteContext<'/api/
       return jsonError('You cannot change this friendship.', 403);
     }
 
+    // Looks the same as a missing friendship, so it does not reveal the block.
+    if (isBlockedByOther(friendship, routeContext.user.id)) {
+      return jsonError('Friendship not found.', 404);
+    }
+
     // Shares go first, so a failure never leaves access behind without a friendship.
     await revokeSharesBetween(routeContext.supabaseAdmin, friendship.requester_id, friendship.addressee_id);
 
-    const { error } = await routeContext.supabaseAdmin.from('friendships').delete().eq('id', friendshipId);
+    const { data: removed, error } = await routeContext.supabaseAdmin
+      .from('friendships')
+      .delete()
+      .eq('id', friendshipId)
+      .or(notBlockedByOtherFilter(routeContext.user.id))
+      .select('id');
 
     if (error) {
       return jsonError(error.message, 500);
+    }
+
+    if (!removed?.length) {
+      return jsonError('Friendship not found.', 404);
     }
 
     return NextResponse.json({ success: true, data: { id: friendshipId } });

@@ -104,6 +104,12 @@ export function clampText(value: unknown, maxLength: number) {
   return cleanValue.slice(0, maxLength).trim();
 }
 
+// Like clampText, but keeps line breaks for text whose headings and paragraphs matter.
+export function clampMultilineText(value: unknown, maxLength: number) {
+  const cleanValue = typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim() : '';
+  return cleanValue.slice(0, maxLength).trim();
+}
+
 export function clampStringList(value: unknown, maxItems: number, maxItemLength: number) {
   if (!Array.isArray(value)) {
     return [];
@@ -113,16 +119,6 @@ export function clampStringList(value: unknown, maxItems: number, maxItemLength:
     .map((item) => clampText(item, maxItemLength))
     .filter(Boolean)
     .slice(0, maxItems);
-}
-
-export function resolveSameOriginPath(value: string | null, fallbackPath = '/journal') {
-  const cleanValue = value?.trim();
-
-  if (!cleanValue || !cleanValue.startsWith('/') || cleanValue.startsWith('//')) {
-    return fallbackPath;
-  }
-
-  return cleanValue;
 }
 
 function checkRateLimit({

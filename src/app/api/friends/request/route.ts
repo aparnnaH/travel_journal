@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   findExistingFriendship,
   getFriendRouteContext,
+  isBlockedByOther,
   isValidEmailLookup,
   isRouteError,
   jsonError,
@@ -12,6 +13,7 @@ import {
   loadProfilesForFriendship,
   mapFriendship,
   normalizeEmailForLookup,
+  notBlockedByOtherFilter,
 } from '@/lib/server/friendships';
 import { checkApiRateLimit } from '@/lib/server/apiSafety';
 import { rejectSeededDemoCloudWrite } from '@/lib/server/demoCloudGuard';
@@ -77,16 +79,26 @@ export async function POST(request: NextRequest) {
     const existing = await findExistingFriendship(context.supabaseAdmin, context.user.id, profile.id);
 
     if (existing) {
+      // Looks the same as an unknown email, so it does not reveal the block.
+      if (isBlockedByOther(existing, context.user.id)) {
+        return genericFriendRequestResponse();
+      }
+
       if (existing.status === 'pending' && existing.addressee_id === context.user.id) {
         const { data, error } = await context.supabaseAdmin
           .from('friendships')
           .update({ status: 'accepted', responded_at: new Date().toISOString() })
           .eq('id', existing.id)
+          .eq('status', 'pending')
           .select('*')
-          .single();
+          .maybeSingle();
 
         if (error) {
           return jsonError(error.message, 500);
+        }
+
+        if (!data) {
+          return jsonError('That friend request is no longer available.', 404);
         }
 
         const profiles = await loadProfilesForFriendship(context.supabaseAdmin, data, context.user.id);
@@ -97,7 +109,7 @@ export async function POST(request: NextRequest) {
         existing.status === 'accepted'
           ? 'You are already friends with this traveler.'
           : existing.status === 'blocked'
-            ? 'This friendship is blocked.'
+            ? 'You blocked this traveler.'
             : 'A friend request is already pending.';
       return jsonError(message, 409);
     }
@@ -144,6 +156,10 @@ export async function PATCH(request: NextRequest) {
       return jsonError('Missing friendship action details.');
     }
 
+    if (body.action !== 'accept' && body.action !== 'block') {
+      return jsonError('Unknown friendship action.');
+    }
+
     const nextStatus = body.action === 'accept' ? 'accepted' : 'blocked';
     const updateBody =
       body.action === 'accept'
@@ -158,7 +174,9 @@ export async function PATCH(request: NextRequest) {
     const guardedQuery =
       body.action === 'accept'
         ? query.eq('addressee_id', context.user.id).eq('status', 'pending')
-        : query.or(`requester_id.eq.${context.user.id},addressee_id.eq.${context.user.id}`);
+        : query
+            .or(`requester_id.eq.${context.user.id},addressee_id.eq.${context.user.id}`)
+            .or(notBlockedByOtherFilter(context.user.id));
 
     const { data, error } = await guardedQuery.select('*').maybeSingle();
 

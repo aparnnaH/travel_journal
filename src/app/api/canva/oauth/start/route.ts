@@ -4,7 +4,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEMO_COOKIE_NAME, isDemoRequestCookie, isLocalHostName } from '@/lib/demoMode';
 import { createCanvaAuthorizationUrl, getCanvaOAuthCookieName } from '@/lib/server/canva';
-import { checkApiRateLimitForRequest, resolveSameOriginPath } from '@/lib/server/apiSafety';
+import { resolveSameOriginPath } from '@/lib/safeRedirect';
+import { checkApiRateLimitForRequest } from '@/lib/server/apiSafety';
 
 export const runtime = 'nodejs';
 

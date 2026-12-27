@@ -155,6 +155,16 @@ export function mapFriendship(row: FriendshipRow, currentUserId: string, profile
   };
 }
 
+// Only the person who blocked a friendship may see, change or remove it.
+export function isBlockedByOther(row: Pick<FriendshipRow, 'status' | 'blocked_by'>, currentUserId: string) {
+  return row.status === 'blocked' && row.blocked_by !== currentUserId;
+}
+
+// The same rule as a query filter, so a block made mid-request still counts.
+export function notBlockedByOtherFilter(currentUserId: string) {
+  return `status.neq.blocked,blocked_by.eq.${currentUserId}`;
+}
+
 // Loads a friendship by primary key for routes that operate on one relationship.
 export async function getFriendshipById(supabaseAdmin: SupabaseClient, friendshipId: string) {
   const { data, error } = await supabaseAdmin
@@ -183,7 +193,7 @@ export async function loadFriendshipSummary(supabaseAdmin: SupabaseClient, curre
     throw new Error(error.message);
   }
 
-  const rows = (data ?? []) as FriendshipRow[];
+  const rows = ((data ?? []) as FriendshipRow[]).filter((row) => !isBlockedByOther(row, currentUserId));
   const profileIds = [
     ...new Set(rows.map((row) => (row.requester_id === currentUserId ? row.addressee_id : row.requester_id))),
   ];
@@ -245,20 +255,32 @@ export async function loadFriendCountrySnapshots(
   }));
 }
 
-// Finds a profile by email when sending a friend request.
+// Finds a profile by email when sending a friend request. The profile row alone is
+// not proof of who owns an address, so the match is checked against Supabase Auth.
 export async function loadProfileByEmail(supabaseAdmin: SupabaseClient, email: string) {
   const normalizedEmail = normalizeEmailForLookup(email);
   const { data, error } = await supabaseAdmin
     .from('profiles')
     .select('id,email,display_name,avatar_url')
-    .eq('email', normalizedEmail)
-    .maybeSingle();
+    .eq('email', normalizedEmail);
 
   if (error) {
     throw new Error(error.message);
   }
 
-  return data as ProfileRow | null;
+  for (const profile of (data ?? []) as ProfileRow[]) {
+    const { data: account, error: accountError } = await supabaseAdmin.auth.admin.getUserById(profile.id);
+
+    if (accountError && accountError.status !== 404) {
+      throw new Error(accountError.message);
+    }
+
+    if (normalizeEmailForLookup(account?.user?.email ?? '') === normalizedEmail) {
+      return profile;
+    }
+  }
+
+  return null;
 }
 
 // Checks both requester/addressee directions to prevent duplicate friendships.

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { getSupabaseClient, syncAuthCookie } from '@/lib/supabase';
+import { createAuthEventHandler, isSameAccount } from '@/lib/authEvents';
 import { fetchProfile } from '@/lib/profileService';
 import { demoUser, enableDemoMode, isDemoMode, readDemoMapState, seedDemoLocalContext } from '@/lib/demoMode';
 import { useAuthStore } from '@/store/authStore';
@@ -149,7 +150,8 @@ export default function AuthProvider({ children }: AuthProviderProps) {
         if (await yieldToDemo()) return;
 
         if (authUser) {
-          setUser(authUser);
+          // The SIGNED_IN event sent on page load may have stored this user already.
+          if (!isSameAccount(useAuthStore.getState().user, authUser)) setUser(authUser);
         } else {
           await syncAuthCookie(null);
           if (!isDemoMode()) logout();
@@ -183,26 +185,16 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       // Supabase emits auth events when the browser session changes. The store
       // and HTTP-only cookie must be updated together to avoid split-brain auth.
       const { data: authListener } = supabase.auth.onAuthStateChange(
-        async (event, session) => {
-          // A real session must not replace the demo user.
-          if (isDemoMode() && event !== 'SIGNED_OUT') return;
-
-          const user = session?.user;
-          await syncAuthCookie(session?.access_token ?? null, session?.expires_at ?? null);
-
-          if (event === 'SIGNED_IN' && user) {
-            setLoading(true);
-            const authUser = await buildAuthUser(user);
-            if (!isDemoMode()) setUser(authUser);
-          }
-
-          if (event === 'SIGNED_OUT') {
-            logout();
-            router.replace('/login');
-          }
-
-          setLoading(false);
-        }
+        createAuthEventHandler({
+          getCurrentUser: () => useAuthStore.getState().user,
+          isDemoMode,
+          syncAuthCookie,
+          buildAuthUser,
+          setUser,
+          setLoading,
+          logout,
+          redirectToLogin: () => router.replace('/login'),
+        })
       );
 
       subscription = authListener?.subscription ?? null;

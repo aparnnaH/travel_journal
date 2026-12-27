@@ -1,0 +1,50 @@
+# Checks the demo's Instagram posts and keeps the Supabase project awake.
+# GitHub emails you when a run fails. Setup: "Weekly upkeep" in README.md.
+name: Weekly upkeep
+
+on:
+  schedule:
+    - cron: '23 14 * * 1' # Monday: both jobs
+    - cron: '23 14 * * 4' # Thursday: keep-alive only
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instagram:
+    name: Demo Instagram posts
+    if: github.event.schedule != '23 14 * * 4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: node scripts/check-demo-instagram.mjs
+
+  keepalive:
+    # Free Supabase projects pause after about 7 quiet days. Once a week would cut
+    # it too close, because GitHub can start scheduled runs late or skip one.
+    name: Supabase keep-alive
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: node scripts/supabase-keepalive.mjs
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          KEEPALIVE_EMAIL: ${{ secrets.KEEPALIVE_EMAIL }}
+          KEEPALIVE_PASSWORD: ${{ secrets.KEEPALIVE_PASSWORD }}
+
+  stay-enabled:
+    # GitHub turns off schedules in public repos after 60 days without commits.
+    # Enabling the workflow again on each run is meant to restart that clock.
+    name: Keep this schedule on
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh api --method PUT "repos/$GITHUB_REPOSITORY/actions/workflows/weekly-upkeep.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

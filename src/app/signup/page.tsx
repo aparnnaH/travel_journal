@@ -10,23 +10,15 @@ import AppHeader from '@/components/layout/AppHeader';
 import { signUpWithEmail } from '@/lib/supabase';
 import { createOrUpdateProfile } from '@/lib/profileService';
 import { track } from '@/lib/analytics';
+import { resolveSameOriginPath } from '@/lib/safeRedirect';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter } from 'next/navigation';
 
-// Prevents open redirects by only allowing local absolute paths.
-const getSafeRedirectPath = (value: string | null) => {
-  if (!value || !value.startsWith('/') || value.startsWith('//')) {
-    return '/';
-  }
-
-  return value;
-};
-
-// Reads the redirect target from the URL in the browser.
+// Reads the redirect target from the URL, keeping it inside this app.
 const getRedirectPath = () => {
   if (typeof window === 'undefined') return '/';
 
-  return getSafeRedirectPath(new URLSearchParams(window.location.search).get('from'));
+  return resolveSameOriginPath(new URLSearchParams(window.location.search).get('from'), '/');
 };
 
 // Supabase refuses signups when it cannot send the confirmation email, and its
